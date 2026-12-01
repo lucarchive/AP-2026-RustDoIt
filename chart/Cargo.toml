@@ -1,0 +1,10 @@
+[package]
+name = "rustdoit-chart"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+common.workspace = true
+
+[lints]
+workspace = true

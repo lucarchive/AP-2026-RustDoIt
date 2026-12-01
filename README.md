@@ -1,50 +1,38 @@
-# Project Template
+# RustDoIt — AP 2026
 
-This repository is a template for **group and individual contributions** for the Advanced Programming course project, A.Y. 2026/2027.
+Group repository for the Advanced Programming course project, A.Y. 2026/2027.
 
-## Getting Started
+## Group
 
-This repository **must be forked**.
-Do not create a new repository from scratch.
-You can rename the fork afterward if desired.
+**RustDoIt**: @lucarchive, @TommasoCattelan, @Majheaale, @hs824393.
 
-When initializing a library or binary crate, you must add the following crate-level attributes to the crate root:
+## Components implemented in this repository
 
-- For a library crate, add them to `src/lib.rs`.
-- For a binary crate, add them to `src/main.rs`.
+| Component | Crate | Contributors |
+|---|---|---|
+| Chart | `chart/` | @lucarchive, @TommasoCattelan |
+| Admiralty | `admiralty/` | @Majheaale |
+| Ship (traded) | `ship/` (package `rustdoit-ship`) | @all |
+| Islands | `islands/<member>-<island>/` | each member, 2 Islands each |
+| Cartographer | `cartographer/` | @hs824393 |
+| Harness | `harness/` | @lucarchive |
+    
+## Build and run
 
+```sh
+cargo build --workspace
+cargo run -p rustdoit-harness
 ```
-#![deny(unsafe_code)]
-#![deny(clippy::pedantic)]
+
+## Using our Ship
+
+Add this line to the `[dependencies]` of your harness, pinned to the commit you bought:
+
+```toml
+rustdoit-ship = { git = "https://github.com/lucarchive/AP-2026-RustDoIt", rev = "<commit>" }
 ```
 
-These rules are part of the project's coding standards and must be present from the beginning of development.
+## Customer support
 
-## README Requirements
-
-You may modify this `README.md` to document your project.
-At a minimum, clearly specify:
-
-* The **group name**.
-* Which **component(s)** your repository implements.
-* Who **contributed to which component(s)**.
-
-Feel free to add any additional information that helps explain the project, its structure, or how to use it.
-
-## AGENTS.md
-
-You can modify `AGENTS.md`, but the current content must be kept as is.
-
-## CLAUDE.md
-
-`CLAUDE.md` must import `@AGENTS.md` at the top.
-Do not remove it.
-
-## Rules for code in this repository
-
-These are the project's coding principles, and here they are enforced rather than encouraged.
-
-- **No `unsafe`.**
-- **No undocumented panics.** If a function can panic, say so in its doc comment and say when. Most things in here should not panic at all.
-- **rustfmt.** Configure your editor.
-- Before committing, `cargo fmt --all` must pass. If it does not pass, and the latest commit is not authored by the current user, make a single commit: `style: format code`.
+Open an issue with the **Customer support (Ship)** template
+(label `customer-support`).

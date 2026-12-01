@@ -1,0 +1,11 @@
+/chart/                        @lucarchive @TommasoCattelan
+/admiralty/                    @Majheaale
+/harness/                      @lucarchive
+/ship/                         @lucarchive @TommasoCattelan @Majheaale @hs824393
+/cartographer/                 @hs824393
+/islands/lucarchive-*/         @lucarchive
+/islands/TommasoCattelan-*/    @TommasoCattelan
+/islands/Majheaale-*/          @Majheaale
+/islands/hs824393-*/           @hs824393
+/.github/                      @lucarchive
+/Cargo.toml                    @lucarchive
