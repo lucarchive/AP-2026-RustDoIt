@@ -207,7 +207,7 @@ fn grow_islands(
         };
         // counts the start cell too
         island_budget.push(1 + extra);
-        budget  -= extra;
+        budget -= extra;
     }
     // so island 0 is not always the biggest
     island_budget.shuffle(generator);
