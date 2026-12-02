@@ -1,0 +1,10 @@
+[package]
+name = "lucarchive-island1"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+ap-2026-common-code.workspace = true
+
+[lints]
+workspace = true
