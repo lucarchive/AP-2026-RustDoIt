@@ -13,6 +13,17 @@ fn empty_sea(radius: u32) -> BTreeMap<Cell, Terrain> {
     sea
 }
 
+// helper function: places the islands on the given sea (the sea is changed in place)
+fn place_on_empty_sea(
+    seed: Seed,
+    params: &Params,
+    sea: &mut BTreeMap<Cell, Terrain>,
+) -> Result<Vec<(IslandId, BTreeSet<Cell>)>, GenError> {
+    let forbidden = forbidden_cells(sea, params.archipelago_radius);
+    let mut generator = ChaCha12Rng::seed_from_u64(seed);
+    place_islands(&mut generator, params, sea, &forbidden)
+}
+
 mod seeds {
     use super::*;
 
@@ -123,5 +134,83 @@ mod islands {
         sea.insert(Cell { q: 1, r: 0 }, Terrain::Cliff);
         sea.insert(Cell { q: -1, r: 0 }, Terrain::Cliff);
         assert!(could_split_water(&sea, cell));
+    }
+
+    #[test]
+    fn islands_follow_the_rules() {
+        let params = Params::default();
+        for seed in 0..10 {
+            let mut sea = empty_sea(params.archipelago_radius);
+            let forbidden = forbidden_cells(&sea, params.archipelago_radius);
+            let islands = place_on_empty_sea(seed, &params, &mut sea).unwrap();
+
+            assert_eq!(islands.len(), usize::from(params.island_count));
+            for (i, (id, _)) in islands.iter().enumerate() {
+                assert_eq!(usize::from(id.0), i);
+            }
+
+            for (id, footprint) in &islands {
+                for cell in footprint {
+                    // on the map as this island, and never forbidden
+                    assert_eq!(sea.get(cell), Some(&Terrain::Island(*id)));
+                    assert!(!forbidden.contains(cell));
+
+                    // never touching another island
+                    for n in cell.neighbours() {
+                        if let Some(Terrain::Island(other)) = sea.get(&n) {
+                            assert_eq!(other, id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_footprint_is_connected() {
+        let params = Params::default();
+        for seed in 0..10 {
+            let mut sea = empty_sea(params.archipelago_radius);
+            let islands = place_on_empty_sea(seed, &params, &mut sea).unwrap();
+            for (_, footprint) in islands {
+                let first = *footprint.iter().next().unwrap();
+                let mut seen = BTreeSet::new();
+                seen.insert(first);
+                let mut to_visit = vec![first];
+                while let Some(cell) = to_visit.pop() {
+                    for n in cell.neighbours() {
+                        if footprint.contains(&n) && !seen.contains(&n) {
+                            seen.insert(n);
+                            to_visit.push(n);
+                        }
+                    }
+                }
+                assert_eq!(seen.len(), footprint.len());
+            }
+        }
+    }
+
+    #[test]
+    fn water_stays_connected_and_room_is_left() {
+        let params = Params::default();
+        let reserved = usize::from(params.cliff_count) + usize::from(params.rock_count);
+        for seed in 0..10 {
+            let mut sea = empty_sea(params.archipelago_radius);
+            let forbidden = forbidden_cells(&sea, params.archipelago_radius);
+            place_on_empty_sea(seed, &params, &mut sea).unwrap();
+            assert!(water_connected(&sea));
+            assert!(room_for_cliffs(&sea, &forbidden) >= reserved);
+        }
+    }
+
+    #[test]
+    fn place_islands_is_deterministic() {
+        let params = Params::default();
+        let mut sea_a = empty_sea(params.archipelago_radius);
+        let mut sea_b = empty_sea(params.archipelago_radius);
+        let result_a = place_on_empty_sea(7, &params, &mut sea_a);
+        let result_b = place_on_empty_sea(7, &params, &mut sea_b);
+        assert_eq!(result_a, result_b);
+        assert_eq!(sea_a, sea_b);
     }
 }
