@@ -93,4 +93,35 @@ mod islands {
         assert!(can_grow_into(&sea, &forbidden, next_to_it, IslandId(0)));
         assert!(!can_grow_into(&sea, &forbidden, next_to_it, IslandId(1)));
     }
+
+    #[test]
+    fn empty_sea_water_is_connected() {
+        assert!(water_connected(&empty_sea(3)));
+    }
+
+    #[test]
+    fn a_wall_of_land_splits_the_water() {
+        let mut sea = empty_sea(3);
+        // a line of land across the whole map, from one edge to the other
+        for r in -3..=3 {
+            sea.insert(Cell { q: 0, r }, Terrain::Cliff);
+        }
+        assert!(!water_connected(&sea));
+    }
+
+    #[test]
+    fn cell_in_open_water_cannot_split_the_water() {
+        let sea = empty_sea(3);
+        assert!(!could_split_water(&sea, Cell { q: 0, r: 0 }));
+    }
+
+    #[test]
+    fn cell_between_two_lands_could_split_the_water() {
+        let mut sea = empty_sea(3);
+        let cell = Cell { q: 0, r: 0 };
+        // land on two opposite sides: East and West
+        sea.insert(Cell { q: 1, r: 0 }, Terrain::Cliff);
+        sea.insert(Cell { q: -1, r: 0 }, Terrain::Cliff);
+        assert!(could_split_water(&sea, cell));
+    }
 }
