@@ -32,6 +32,19 @@ fn place_islands_and_cliffs(seed: Seed, params: &Params, sea: &mut BTreeMap<Cell
     place_cliffs(&mut generator, params, sea, &forbidden)
 }
 
+// helper function: places the islands, the cliffs and then the rocks on the given sea
+fn place_islands_cliffs_and_rocks(
+    seed: Seed,
+    params: &Params,
+    sea: &mut BTreeMap<Cell, Terrain>,
+) -> Result<(), GenError> {
+    let forbidden = forbidden_cells(sea, params.archipelago_radius);
+    let mut generator = ChaCha12Rng::seed_from_u64(seed);
+    place_islands(&mut generator, params, sea, &forbidden)?;
+    place_cliffs(&mut generator, params, sea, &forbidden)?;
+    place_rocks(&mut generator, params, sea, &forbidden)
+}
+
 mod seeds {
     use super::*;
 
@@ -141,6 +154,26 @@ mod islands {
         // land on two opposite sides: East and West
         sea.insert(Cell { q: 1, r: 0 }, Terrain::Cliff);
         sea.insert(Cell { q: -1, r: 0 }, Terrain::Cliff);
+        assert!(could_split_water(&sea, cell));
+    }
+
+    #[test]
+    fn a_wall_of_rocks_splits_the_water() {
+        let mut sea = empty_sea(3);
+        // rocks are water, but ships cannot sail through them
+        for r in -3..=3 {
+            sea.insert(Cell { q: 0, r }, Terrain::Rock);
+        }
+        assert!(!water_connected(&sea));
+    }
+
+    #[test]
+    fn cell_between_two_rocks_could_split_the_water() {
+        let mut sea = empty_sea(3);
+        let cell = Cell { q: 0, r: 0 };
+        // rocks on two opposite sides: East and West
+        sea.insert(Cell { q: 1, r: 0 }, Terrain::Rock);
+        sea.insert(Cell { q: -1, r: 0 }, Terrain::Rock);
         assert!(could_split_water(&sea, cell));
     }
 
@@ -269,7 +302,7 @@ mod islands {
         assert_eq!(sea_a, sea_b);
     }
 }
-// step 4: cliff placement
+
 mod cliffs {
     use super::*;
 
@@ -379,6 +412,82 @@ mod cliffs {
         let mut sea_b = empty_sea(params.archipelago_radius);
         let result_a = place_islands_and_cliffs(7, &params, &mut sea_a);
         let result_b = place_islands_and_cliffs(7, &params, &mut sea_b);
+        assert_eq!(result_a, result_b);
+        assert_eq!(sea_a, sea_b);
+    }
+}
+
+mod rocks {
+    use super::*;
+
+    #[test]
+    fn radius_2_one_rock_goes_on_the_origin() {
+        let params = Params::default()
+            .with_archipelago_radius(2)
+            .with_island_count(0)
+            .with_cliff_count(0)
+            .with_rock_count(1);
+        let mut sea = empty_sea(2);
+        let result = place_islands_cliffs_and_rocks(0, &params, &mut sea);
+        assert_eq!(result, Ok(()));
+        assert_eq!(sea.get(&Cell { q: 0, r: 0 }), Some(&Terrain::Rock));
+    }
+
+    #[test]
+    fn radius_2_cant_place_a_rock_after_a_cliff() {
+        let params = Params::default()
+            .with_archipelago_radius(2)
+            .with_island_count(0)
+            .with_cliff_count(1)
+            .with_rock_count(1);
+        let mut sea = empty_sea(2);
+        let result = place_islands_cliffs_and_rocks(0, &params, &mut sea);
+        assert_eq!(result, Err(GenError::CantPlace { item: GenErrItem::Rock }));
+    }
+
+    #[test]
+    fn zero_rocks_is_fine() {
+        let params = Params::default()
+            .with_island_count(0)
+            .with_cliff_count(0)
+            .with_rock_count(0);
+        let mut sea = empty_sea(params.archipelago_radius);
+        let result = place_islands_cliffs_and_rocks(0, &params, &mut sea);
+        assert_eq!(result, Ok(()));
+    }
+
+    #[test]
+    fn rocks_follow_the_rules() {
+        let params = Params::default();
+        // generates some test worlds
+        for seed in 0..10 {
+            let mut sea = empty_sea(params.archipelago_radius);
+            let forbidden = forbidden_cells(&sea, params.archipelago_radius);
+            place_islands_cliffs_and_rocks(seed, &params, &mut sea).unwrap();
+
+            let mut rocks = 0;
+            for (cell, terrain) in &sea {
+                if *terrain == Terrain::Rock {
+                    rocks += 1;
+                    // checks that a rock isnt on a forbidden cell
+                    assert!(!forbidden.contains(cell));
+                }
+            }
+
+            // checks the number of rocks
+            assert_eq!(rocks, usize::from(params.rock_count));
+            // checks that the clear water is still connected
+            assert!(water_connected(&sea));
+        }
+    }
+
+    #[test]
+    fn place_rocks_is_deterministic() {
+        let params = Params::default();
+        let mut sea_a = empty_sea(params.archipelago_radius);
+        let mut sea_b = empty_sea(params.archipelago_radius);
+        let result_a = place_islands_cliffs_and_rocks(7, &params, &mut sea_a);
+        let result_b = place_islands_cliffs_and_rocks(7, &params, &mut sea_b);
         assert_eq!(result_a, result_b);
         assert_eq!(sea_a, sea_b);
     }

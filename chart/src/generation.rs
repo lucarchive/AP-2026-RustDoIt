@@ -73,6 +73,9 @@ pub fn generate(seed: Seed, params: &Params) -> Result<World, GenError> {
     //placing the cliffs in the map
     place_cliffs(&mut generator, params, &mut map, &forbidden)?;
 
+    // placing the rocks in the map
+    place_rocks(&mut generator, params, &mut map, &forbidden)?;
+
     let _ = (islands, weather_seed); // remove once used
     Err(GenError::Unsolvable) // placeholder
 }
@@ -323,6 +326,58 @@ fn place_cliffs(
     Ok(())
 }
 
+/// Places `rock_count` rocks on random clear cells that are not forbiddenù
+///
+/// # Errors
+///
+/// Returns `CantPlace { item: Rock }` if there is no cell left for a rock
+fn place_rocks(
+    generator: &mut ChaCha12Rng,
+    params: &Params,
+    map: &mut BTreeMap<Cell, Terrain>,
+    forbidden: &BTreeSet<Cell>,
+) -> Result<(), GenError> {
+    // candidate cells for the rocks: clear and not forbidden (islands nearby are fine)
+    let mut candidate_cells = Vec::new();
+    for (&cell, terrain) in map.iter() {
+        if *terrain == Terrain::Clear && !forbidden.contains(&cell) {
+            candidate_cells.push(cell);
+        }
+    }
+
+    // places `rock_count` rocks without splitting the clear water
+    for _ in 0..params.rock_count {
+        let mut placed = false;
+        while !placed && !candidate_cells.is_empty() {
+            let random_index = generator.random_range(0..candidate_cells.len());
+            let candidate_cell = candidate_cells.remove(random_index);
+
+            // try to turn it into a rock
+            map.insert(candidate_cell, Terrain::Rock);
+
+            // check if it splits the clear water
+            let mut ok = true;
+            if could_split_water(map, candidate_cell) {
+                ok = water_connected(map);
+            }
+
+            if ok {
+                placed = true;
+            } else {
+                // restore the map as before
+                map.insert(candidate_cell, Terrain::Clear);
+            }
+        }
+
+        // no candidate left for this rock
+        if !placed {
+            return Err(GenError::CantPlace { item: GenErrItem::Rock });
+        }
+    }
+
+    Ok(())
+}
+
 /// Returns true if a new island can start on that cell: the cell is clear,
 /// not forbidden and not next to another island
 fn is_free(map: &BTreeMap<Cell, Terrain>, forbidden: &BTreeSet<Cell>, cell: Cell) -> bool {
@@ -425,8 +480,8 @@ fn free_around(map: &BTreeMap<Cell, Terrain>, forbidden: &BTreeSet<Cell>, cell: 
 /// groups of water next to it. With 0 or 1 group the water around the cell
 /// stays connected
 /// If there are more than 1 group the water might split
-/// Note that a rock is interpreted as water but it doesnt connect the water
-/// because a ship cant get throght it without getting damage
+/// Note that a rock is interpreted as water but it doesn't connect the water
+/// because a ship can't get through it without getting damaged
 fn could_split_water(map: &BTreeMap<Cell, Terrain>, cell: Cell) -> bool {
     let around = cell.neighbours();
     let mut groups = 0;
