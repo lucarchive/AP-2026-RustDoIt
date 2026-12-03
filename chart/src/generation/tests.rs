@@ -137,6 +137,53 @@ mod islands {
     }
 
     #[test]
+    fn radius_1_cant_place_one_island() {
+        let params = Params::default().with_archipelago_radius(1).with_island_count(1);
+        let mut sea = empty_sea(1);
+        let result = place_on_empty_sea(0, &params, &mut sea);
+        assert_eq!(
+            result,
+            Err(GenError::CantPlace {
+                item: GenErrItem::Island
+            })
+        );
+    }
+
+    #[test]
+    fn radius_2_one_island_goes_on_the_origin() {
+        let params = Params::default().with_archipelago_radius(2).with_island_count(1);
+        let mut sea = empty_sea(2);
+        let islands = place_on_empty_sea(0, &params, &mut sea).unwrap();
+        let origin = Cell { q: 0, r: 0 };
+
+        assert_eq!(islands.len(), 1);
+        assert!(islands[0].1.contains(&origin));
+        assert_eq!(sea.get(&origin), Some(&Terrain::Island(IslandId(0))));
+    }
+
+    #[test]
+    fn radius_2_cant_place_two_islands() {
+        let params = Params::default().with_archipelago_radius(2).with_island_count(2);
+        let mut sea = empty_sea(2);
+        let result = place_on_empty_sea(0, &params, &mut sea);
+        assert_eq!(
+            result,
+            Err(GenError::CantPlace {
+                item: GenErrItem::Island
+            })
+        );
+    }
+
+    #[test]
+    fn zero_islands_is_fine() {
+        let params = Params::default().with_island_count(0);
+        let mut sea = empty_sea(params.archipelago_radius);
+        let result = place_on_empty_sea(0, &params, &mut sea);
+        assert!(result.unwrap().is_empty());
+    }
+
+    // place_islands: the rules, with default params over a few seeds
+    #[test]
     fn islands_follow_the_rules() {
         let params = Params::default();
         for seed in 0..10 {
