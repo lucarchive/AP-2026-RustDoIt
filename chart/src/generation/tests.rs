@@ -66,4 +66,31 @@ mod islands {
             }
         }
     }
+
+    #[test]
+    fn forbidden_cell_is_not_free() {
+        let sea = empty_sea(3);
+        let forbidden = forbidden_cells(&sea, 3);
+        let corner = Cell { q: 3, r: 0 };
+        assert!(!is_free(&sea, &forbidden, corner));
+    }
+
+    #[test]
+    fn cell_next_to_an_island_is_not_free() {
+        let mut sea = empty_sea(3);
+        let forbidden = BTreeSet::new();
+        sea.insert(Cell { q: 0, r: 0 }, Terrain::Island(IslandId(0)));
+        assert!(!is_free(&sea, &forbidden, Cell { q: 1, r: 0 }));
+        assert!(is_free(&sea, &forbidden, Cell { q: 2, r: 0 }));
+    }
+
+    #[test]
+    fn island_can_grow_next_to_itself_but_not_next_to_another() {
+        let mut sea = empty_sea(3);
+        let forbidden = BTreeSet::new();
+        sea.insert(Cell { q: 0, r: 0 }, Terrain::Island(IslandId(0)));
+        let next_to_it = Cell { q: 1, r: 0 };
+        assert!(can_grow_into(&sea, &forbidden, next_to_it, IslandId(0)));
+        assert!(!can_grow_into(&sea, &forbidden, next_to_it, IslandId(1)));
+    }
 }
