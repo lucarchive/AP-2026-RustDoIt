@@ -24,6 +24,14 @@ fn place_on_empty_sea(
     place_islands(&mut generator, params, sea, &forbidden)
 }
 
+// helper function: places the islands and then the cliffs on the given sea
+fn place_islands_and_cliffs(seed: Seed, params: &Params, sea: &mut BTreeMap<Cell, Terrain>) -> Result<(), GenError> {
+    let forbidden = forbidden_cells(sea, params.archipelago_radius);
+    let mut generator = ChaCha12Rng::seed_from_u64(seed);
+    place_islands(&mut generator, params, sea, &forbidden)?;
+    place_cliffs(&mut generator, params, sea, &forbidden)
+}
+
 mod seeds {
     use super::*;
 
@@ -257,6 +265,120 @@ mod islands {
         let mut sea_b = empty_sea(params.archipelago_radius);
         let result_a = place_on_empty_sea(7, &params, &mut sea_a);
         let result_b = place_on_empty_sea(7, &params, &mut sea_b);
+        assert_eq!(result_a, result_b);
+        assert_eq!(sea_a, sea_b);
+    }
+}
+// step 4: cliff placement
+mod cliffs {
+    use super::*;
+
+    #[test]
+    fn radius_1_cant_place_one_cliff() {
+        let params = Params::default()
+            .with_archipelago_radius(1)
+            .with_island_count(0)
+            .with_cliff_count(1);
+        let mut sea = empty_sea(1);
+        let result = place_islands_and_cliffs(0, &params, &mut sea);
+        assert_eq!(
+            result,
+            Err(GenError::CantPlace {
+                item: GenErrItem::Cliff
+            })
+        );
+    }
+
+    #[test]
+    fn radius_2_one_cliff_goes_on_the_origin() {
+        let params = Params::default()
+            .with_archipelago_radius(2)
+            .with_island_count(0)
+            .with_cliff_count(1);
+        let mut sea = empty_sea(2);
+        let result = place_islands_and_cliffs(0, &params, &mut sea);
+        assert_eq!(result, Ok(()));
+        assert_eq!(sea.get(&Cell { q: 0, r: 0 }), Some(&Terrain::Cliff));
+    }
+
+    #[test]
+    fn radius_2_cant_place_two_cliffs() {
+        let params = Params::default()
+            .with_archipelago_radius(2)
+            .with_island_count(0)
+            .with_cliff_count(2);
+        let mut sea = empty_sea(2);
+        let result = place_islands_and_cliffs(0, &params, &mut sea);
+        assert_eq!(
+            result,
+            Err(GenError::CantPlace {
+                item: GenErrItem::Cliff
+            })
+        );
+    }
+
+    #[test]
+    fn radius_2_cant_place_a_cliff_after_an_island() {
+        let params = Params::default()
+            .with_archipelago_radius(2)
+            .with_island_count(1)
+            .with_cliff_count(1);
+        let mut sea = empty_sea(2);
+        let result = place_islands_and_cliffs(0, &params, &mut sea);
+        assert_eq!(
+            result,
+            Err(GenError::CantPlace {
+                item: GenErrItem::Cliff
+            })
+        );
+    }
+
+    #[test]
+    fn zero_cliffs_is_fine() {
+        let params = Params::default().with_island_count(0).with_cliff_count(0);
+        let mut sea = empty_sea(params.archipelago_radius);
+        let result = place_islands_and_cliffs(0, &params, &mut sea);
+        assert_eq!(result, Ok(()));
+    }
+
+    #[test]
+    fn cliffs_follow_the_rules() {
+        let params = Params::default();
+        // generates some test worlds
+        for seed in 0..10 {
+            let mut sea = empty_sea(params.archipelago_radius);
+            let forbidden = forbidden_cells(&sea, params.archipelago_radius);
+            place_islands_and_cliffs(seed, &params, &mut sea).unwrap();
+
+            let mut cliffs = 0;
+            for (cell, terrain) in &sea {
+                if *terrain == Terrain::Cliff {
+                    cliffs += 1;
+
+                    // cheks that a cliffs isnt a forbitten one
+                    assert!(!forbidden.contains(cell));
+
+                    // cheks that a cliff is not next to an island
+                    for n in cell.neighbours() {
+                        assert!(!matches!(sea.get(&n), Some(Terrain::Island(_))));
+                    }
+                }
+            }
+
+            //checks the number of cliffs
+            assert_eq!(cliffs, usize::from(params.cliff_count));
+            //checks that the water is connected
+            assert!(water_connected(&sea));
+        }
+    }
+
+    #[test]
+    fn place_cliffs_is_deterministic() {
+        let params = Params::default();
+        let mut sea_a = empty_sea(params.archipelago_radius);
+        let mut sea_b = empty_sea(params.archipelago_radius);
+        let result_a = place_islands_and_cliffs(7, &params, &mut sea_a);
+        let result_b = place_islands_and_cliffs(7, &params, &mut sea_b);
         assert_eq!(result_a, result_b);
         assert_eq!(sea_a, sea_b);
     }
