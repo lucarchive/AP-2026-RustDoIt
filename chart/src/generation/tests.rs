@@ -179,7 +179,7 @@ mod islands {
         let params = Params::default().with_island_count(0);
         let mut sea = empty_sea(params.archipelago_radius);
         let result = place_on_empty_sea(0, &params, &mut sea);
-        assert!(result.unwrap().is_empty());
+        assert_eq!(result, Ok(Vec::new()));
     }
 
     // place_islands: the rules, with default params over a few seeds
