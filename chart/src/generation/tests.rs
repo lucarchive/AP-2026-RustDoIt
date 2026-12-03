@@ -2,6 +2,17 @@
 
 use super::*;
 
+// helper function: a sea of clear water with the given radius
+fn empty_sea(radius: u32) -> BTreeMap<Cell, Terrain> {
+    let mut sea = BTreeMap::new();
+    let origin = Cell { q: 0, r: 0 };
+    for cell in origin.disc(radius) {
+        sea.insert(cell, Terrain::Clear);
+    }
+
+    sea
+}
+
 mod seeds {
     use super::*;
 
@@ -26,3 +37,34 @@ mod vision {
         assert_eq!(generate(42, &params).unwrap_err(), GenError::VisionRangeTooHigh);
     }
 }
+
+mod islands {
+    use super::*;
+
+    //forbitten cells checks:
+    #[test]
+    fn radius_2_has_18_forbidden_cells() {
+        let sea = empty_sea(2);
+        assert_eq!(forbidden_cells(&sea, 2).len(), 18);
+    }
+
+    #[test]
+    fn radius_3_has_24_forbidden_cells() {
+        let sea = empty_sea(3);
+        assert_eq!(forbidden_cells(&sea, 3).len(), 24);
+    }
+
+    #[test]
+    fn radius_2_leaves_only_the_origin_free() {
+        let sea = empty_sea(2);
+        let forbidden = forbidden_cells(&sea, 2);
+        for &cell in sea.keys() {
+            if cell == (Cell { q: 0, r: 0 }) {
+                assert!(!forbidden.contains(&cell));
+            } else {
+                assert!(forbidden.contains(&cell));
+            }
+        }
+    }
+}
+
