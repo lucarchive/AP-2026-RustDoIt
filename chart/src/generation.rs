@@ -357,11 +357,13 @@ fn can_grow_into(map: &BTreeMap<Cell, Terrain>, forbidden: &BTreeSet<Cell>, cell
     true
 }
 
-/// Returns true if every water cell can reach every other water cell
+/// Returns true if every clear water cell can reach every other clear water cell
+/// moving only through clear water (rocks block the way)
 fn water_connected(map: &BTreeMap<Cell, Terrain>) -> bool {
     let mut water = Vec::new();
     for (&cell, terrain) in map {
-        if terrain.is_water() {
+        // only clear water counts, rocks are not a way through
+        if *terrain == Terrain::Clear {
             water.push(cell);
         }
     }
@@ -378,20 +380,17 @@ fn water_connected(map: &BTreeMap<Cell, Terrain>) -> bool {
     // takes one cell at a time until the list is empty
     while let Some(cell) = to_visit.pop() {
         for c in cell.neighbours() {
-            let is_water = match map.get(&c) {
-                Some(terrain) => terrain.is_water(),
-                None => false, // outside the map
-            };
+            let is_clear = map.get(&c) == Some(&Terrain::Clear);
 
-            // a water cell we have not seen yet: remember it and visit it later
-            if is_water && !visited.contains(&c) {
+            // a clear cell we have not seen yet: remember it and visit it later
+            if is_clear && !visited.contains(&c) {
                 visited.insert(c);
                 to_visit.push(c);
             }
         }
     }
 
-    //if i reached all the water then the water is connected
+    // if i reached all the clear water then the water is connected
     visited.len() == water.len()
 }
 
@@ -426,15 +425,19 @@ fn free_around(map: &BTreeMap<Cell, Terrain>, forbidden: &BTreeSet<Cell>, cell: 
 /// groups of water next to it. With 0 or 1 group the water around the cell
 /// stays connected
 /// If there are more than 1 group the water might split
+/// Note that a rock is interpreted as water but it doesnt connect the water
+/// because a ship cant get throght it without getting damage
 fn could_split_water(map: &BTreeMap<Cell, Terrain>, cell: Cell) -> bool {
     let around = cell.neighbours();
     let mut groups = 0;
     for i in 0..6 {
-        let this_is_water = map.get(&around[i]).is_some_and(Terrain::is_water);
-        let next_is_water = map.get(&around[(i + 1) % 6]).is_some_and(Terrain::is_water);
-        // a group of water ends here
-        if this_is_water && !next_is_water {
-            groups += 1;
+        // if this cell is clear
+        if let Some(Terrain::Clear) = map.get(&around[i]) {
+            let next = map.get(&around[(i + 1) % 6]);
+            // if the next cell is not clear then a group of water ends here
+            if next != Some(&Terrain::Clear) {
+                groups += 1;
+            }
         }
     }
     groups >= 2
