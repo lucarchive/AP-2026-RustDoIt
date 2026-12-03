@@ -1,5 +1,4 @@
 //! Archipelago generation
-
 use rand::rngs::ChaCha12Rng;
 use rand::seq::SliceRandom;
 use rand::{Rng, RngExt, SeedableRng};
@@ -68,9 +67,13 @@ pub fn generate(seed: Seed, params: &Params) -> Result<World, GenError> {
     // the forbitten cells: corners and their neighbours
     let forbidden = forbidden_cells(&map, params.archipelago_radius);
 
+    // placing the islands int the map
     let islands = place_islands(&mut generator, params, &mut map, &forbidden)?;
-    let _ = (islands, weather_seed); // remove once used
 
+    //placing the cliffs in the map
+    place_cliffs(&mut generator, params, &mut map, &forbidden)?;
+
+    let _ = (islands, weather_seed); // remove once used
     Err(GenError::Unsolvable) // placeholder
 }
 
@@ -269,6 +272,55 @@ fn grow_islands(
             }
         }
     }
+}
+
+fn place_cliffs(
+    generator: &mut ChaCha12Rng,
+    params: &Params,
+    map: &mut BTreeMap<Cell, Terrain>,
+    forbidden: &BTreeSet<Cell>,
+) -> Result<(), GenError> {
+    // candidate cells for the cliffs: clear, not forbidden and not next to an island
+    let mut candidate_cells = Vec::new();
+    for &cell in map.keys() {
+        if is_free(map, forbidden, cell) {
+            candidate_cells.push(cell);
+        }
+    }
+
+    // places `cliff_count` cliffs without splitting the water
+    for _ in 0..params.cliff_count {
+        let mut placed = false;
+        while !placed && !candidate_cells.is_empty() {
+            let random_index = generator.random_range(0..candidate_cells.len());
+            let candidate_cell = candidate_cells.remove(random_index);
+
+            // try to turn it into a cliff
+            map.insert(candidate_cell, Terrain::Cliff);
+
+            // check if it splits the water
+            let mut ok = true;
+            if could_split_water(map, candidate_cell) {
+                ok = water_connected(map);
+            }
+
+            if ok {
+                placed = true;
+            } else {
+                // restore the map as before
+                map.insert(candidate_cell, Terrain::Clear);
+            }
+        }
+
+        // no candidate left for this cliff
+        if !placed {
+            return Err(GenError::CantPlace {
+                item: GenErrItem::Cliff,
+            });
+        }
+    }
+
+    Ok(())
 }
 
 /// Returns true if a new island can start on that cell: the cell is clear,
