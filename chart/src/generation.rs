@@ -81,7 +81,10 @@ pub fn generate(seed: Seed, params: &Params) -> Result<World, GenError> {
         return Err(GenError::WaterNotConnected);
     }
 
-    let _ = (islands, weather_seed); // remove once used
+    // placing the treasure
+    let treasure = place_treasure(&mut generator, &map, &forbidden)?;
+
+    let _ = (islands, weather_seed, treasure); // remove once used
     Err(GenError::Unsolvable) // placeholder
 }
 
@@ -501,4 +504,44 @@ fn could_split_water(map: &BTreeMap<Cell, Terrain>, cell: Cell) -> bool {
         }
     }
     groups >= 2
+}
+
+/// Chooses the treasure cell at random among the cells that are clear,
+///
+/// # Errors
+///
+/// Returns `CantPlace { item: Treasure }` if no cell follows these rules
+fn place_treasure(
+    generator: &mut ChaCha12Rng,
+    map: &BTreeMap<Cell, Terrain>,
+    forbidden: &BTreeSet<Cell>,
+) -> Result<Cell, GenError> {
+    let mut free_cells = Vec::new();
+    for &cell in map.keys() {
+        if is_free(map, forbidden, cell) && !next_to_cliff(map, cell) {
+            free_cells.push(cell);
+        }
+    }
+
+    // no cell follows the rules: the sea is too crowded
+    if free_cells.is_empty() {
+        return Err(GenError::CantPlace {
+            item: GenErrItem::Treasure,
+        });
+    }
+
+    // picks one of the free cells at random
+    let random_index = generator.random_range(0..free_cells.len());
+    Ok(free_cells[random_index])
+}
+
+/// Returns true if one of the neighbours of the cell is a cliff
+fn next_to_cliff(map: &BTreeMap<Cell, Terrain>, cell: Cell) -> bool {
+    for c in cell.neighbours() {
+        if map.get(&c) == Some(&Terrain::Cliff) {
+            return true;
+        }
+    }
+
+    false
 }

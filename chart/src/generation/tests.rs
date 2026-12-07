@@ -45,6 +45,19 @@ fn place_islands_cliffs_and_rocks(
     place_rocks(&mut generator, params, sea, &forbidden)
 }
 
+// helper function: places islands, cliffs and rocks, then treasure
+fn place_everything_and_treasure(
+    seed: Seed,
+    params: &Params,
+    sea: &mut BTreeMap<Cell, Terrain>,
+) -> Result<Cell, GenError> {
+    let forbidden = forbidden_cells(sea, params.archipelago_radius);
+    let mut generator = ChaCha12Rng::seed_from_u64(seed);
+    place_islands(&mut generator, params, sea, &forbidden)?;
+    place_cliffs(&mut generator, params, sea, &forbidden)?;
+    place_rocks(&mut generator, params, sea, &forbidden)?;
+    place_treasure(&mut generator, sea, &forbidden)
+}
 mod seeds {
     use super::*;
 
@@ -503,5 +516,77 @@ mod water {
             let result = generate(seed, &params);
             assert!(!matches!(result, Err(GenError::WaterNotConnected)));
         }
+    }
+}
+
+mod treasure {
+    use super::*;
+
+    #[test]
+    fn radius_2_treasure_goes_on_the_origin() {
+        let params = Params::default()
+            .with_archipelago_radius(2)
+            .with_island_count(0)
+            .with_cliff_count(0)
+            .with_rock_count(0);
+        let mut sea = empty_sea(2);
+        let result = place_everything_and_treasure(0, &params, &mut sea);
+        assert_eq!(result, Ok(Cell { q: 0, r: 0 }));
+    }
+
+    #[test]
+    fn radius_2_cant_place_the_treasure_after_a_cliff() {
+        let params = Params::default()
+            .with_archipelago_radius(2)
+            .with_island_count(0)
+            .with_cliff_count(1)
+            .with_rock_count(0);
+        let mut sea = empty_sea(2);
+        let result = place_everything_and_treasure(0, &params, &mut sea);
+        assert_eq!(
+            result,
+            Err(GenError::CantPlace {
+                item: GenErrItem::Treasure
+            })
+        );
+    }
+
+    #[test]
+    fn cell_next_to_a_cliff_is_found() {
+        let mut sea = empty_sea(3);
+        sea.insert(Cell { q: 1, r: 0 }, Terrain::Cliff);
+        // the origin touches the cliff but a cell on the other side doesn't
+        assert!(next_to_cliff(&sea, Cell { q: 0, r: 0 }));
+        assert!(!next_to_cliff(&sea, Cell { q: -2, r: 0 }));
+    }
+
+    #[test]
+    fn treasure_follows_the_rules() {
+        let params = Params::default();
+        // generates some test worlds
+        for seed in 0..10 {
+            let mut sea = empty_sea(params.archipelago_radius);
+            let forbidden = forbidden_cells(&sea, params.archipelago_radius);
+            let treasure = place_everything_and_treasure(seed, &params, &mut sea).unwrap();
+
+            // checks that the treasure is on clear water
+            assert_eq!(sea.get(&treasure), Some(&Terrain::Clear));
+            // checks that the treasure is not a corner or next to one
+            assert!(!forbidden.contains(&treasure));
+            // checks that the treasure is not next to land
+            for n in treasure.neighbours() {
+                assert!(!matches!(sea.get(&n), Some(Terrain::Island(_) | Terrain::Cliff)));
+            }
+        }
+    }
+
+    #[test]
+    fn place_treasure_is_deterministic() {
+        let params = Params::default();
+        let mut sea_a = empty_sea(params.archipelago_radius);
+        let mut sea_b = empty_sea(params.archipelago_radius);
+        let result_a = place_everything_and_treasure(7, &params, &mut sea_a);
+        let result_b = place_everything_and_treasure(7, &params, &mut sea_b);
+        assert_eq!(result_a, result_b);
     }
 }
