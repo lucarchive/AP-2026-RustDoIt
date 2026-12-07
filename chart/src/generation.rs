@@ -76,6 +76,11 @@ pub fn generate(seed: Seed, params: &Params) -> Result<World, GenError> {
     // placing the rocks in the map
     place_rocks(&mut generator, params, &mut map, &forbidden)?;
 
+    // check that water is connected
+    if !water_connected(&map) {
+        return Err(GenError::WaterNotConnected);
+    }
+
     let _ = (islands, weather_seed); // remove once used
     Err(GenError::Unsolvable) // placeholder
 }

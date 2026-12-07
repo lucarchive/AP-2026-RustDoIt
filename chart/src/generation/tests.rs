@@ -492,3 +492,16 @@ mod rocks {
         assert_eq!(sea_a, sea_b);
     }
 }
+
+mod water {
+    use super::*;
+
+    #[test]
+    fn generate_never_splits_the_clear_water() {
+        let params = Params::default();
+        for seed in 0..10 {
+            let result = generate(seed, &params);
+            assert!(!matches!(result, Err(GenError::WaterNotConnected)));
+        }
+    }
+}
