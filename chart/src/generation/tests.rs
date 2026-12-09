@@ -8,6 +8,12 @@
 
 use super::*;
 
+use super::clues::{beyond_clue, half_plane_clues, is_solvable, make_clues, nearer_clue, within_clue};
+use super::hazards::{place_cliffs, place_rocks};
+use super::islands::{can_grow_into, is_free, place_islands, room_for_cliffs};
+use super::treasure::{next_to_cliff, place_treasure};
+use super::water::{could_split_water, water_connected};
+
 /// Helper: returns a sea of clear water with the given radius.
 fn empty_sea(radius: u32) -> BTreeMap<Cell, Terrain> {
     let mut sea = BTreeMap::new();
