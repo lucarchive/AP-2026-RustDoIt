@@ -5,7 +5,7 @@ use rand::{Rng, RngExt, SeedableRng};
 use std::collections::{BTreeMap, BTreeSet};
 
 //dependencies from the Common Code
-use common::clues::Clue;
+use common::clues::{Axis, Bound, Clue};
 use common::geometry::{Cell, DefaultMap, Terrain};
 use common::shared::{IslandId, Params, Seed};
 
@@ -84,7 +84,10 @@ pub fn generate(seed: Seed, params: &Params) -> Result<World, GenError> {
     // placing the treasure
     let treasure = place_treasure(&mut generator, &map, &forbidden)?;
 
-    let _ = (islands, weather_seed, treasure); // remove once used
+    // giving the clue for each island
+    let clues = make_clues(&mut generator, &map, &islands, treasure);
+
+    let _ = (islands, weather_seed, treasure, clues); // remove once used
     Err(GenError::Unsolvable) // placeholder
 }
 
@@ -544,4 +547,170 @@ fn next_to_cliff(map: &BTreeMap<Cell, Terrain>, cell: Cell) -> bool {
     }
 
     false
+}
+
+/// Within clue: smallest disc around `centre` with the treasure inside
+fn within_clue(centre: Cell, treasure: Cell) -> Clue {
+    let radius = centre.distance(treasure);
+    Clue::Within { centre, radius }
+}
+
+/// Beyond clue: biggest disc around `centre` with the treasure outside.
+/// None if the treasure is on the centre
+fn beyond_clue(centre: Cell, treasure: Cell) -> Option<Clue> {
+    let distance = centre.distance(treasure);
+    if distance == 0 {
+        return None;
+    }
+    let radius = distance - 1;
+    Some(Clue::Beyond { centre, radius })
+}
+
+/// `HalfPlane` clues: the 6 clues (3 axis with 2 direction for each)
+fn half_plane_clues(treasure: Cell) -> Vec<Clue> {
+    let axes = [(Axis::Q, treasure.q), (Axis::R, treasure.r), (Axis::S, treasure.s())];
+    let mut clues = Vec::new();
+    for (axis, value) in axes {
+        let bound = Bound::AtLeast(value);
+        clues.push(Clue::HalfPlane { axis, bound });
+        let bound = Bound::AtMost(value);
+        clues.push(Clue::HalfPlane { axis, bound });
+    }
+    clues
+}
+
+/// Nearer clue: `a` is the cell nearer to the treasure.
+/// None if they are at the same distance
+fn nearer_clue(x: Cell, y: Cell, treasure: Cell) -> Option<Clue> {
+    let distance_x = x.distance(treasure);
+    let distance_y = y.distance(treasure);
+    if distance_x == distance_y {
+        return None;
+    }
+    if distance_x < distance_y {
+        Some(Clue::Nearer { a: x, b: y })
+    } else {
+        Some(Clue::Nearer { a: y, b: x })
+    }
+}
+
+/// Gives one true clue to each island
+fn make_clues(
+    generator: &mut ChaCha12Rng,
+    map: &BTreeMap<Cell, Terrain>,
+    islands: &[(IslandId, BTreeSet<Cell>)],
+    treasure: Cell,
+) -> Vec<Clue> {
+    // cells where the treasure could be, at the start all the water
+    let mut possible = Vec::new();
+    for (&cell, terrain) in map {
+        if terrain.is_water() {
+            possible.push(cell);
+        }
+    }
+
+    // a random kind of clue for each island
+    let mut kinds = Vec::new();
+    for _ in 0..islands.len() {
+        kinds.push(generator.random_range(0..4));
+    }
+
+    let mut clues = Vec::new();
+    for (i, (id, footprint)) in islands.iter().enumerate() {
+        let candidates = candidate_clues(islands, *id, footprint, treasure, kinds[i]);
+        // each clue should cut about half, the last one must leave only the treasure
+        let mut target = possible.len() / 2;
+        if i + 1 == islands.len() {
+            target = 1;
+        }
+        let best = best_clue(&candidates, &possible, &clues, target);
+
+        // keep the cells where the clue holds
+        let mut still_possible = Vec::new();
+        for cell in possible {
+            if best.holds(cell) {
+                still_possible.push(cell);
+            }
+        }
+        possible = still_possible;
+        clues.push(best);
+    }
+
+    clues
+}
+
+/// The true clues of one kind that an island can give.
+/// Kinds: 0 = Within, 1 = Beyond, 2 = `HalfPlane`, 3 = Nearer
+fn candidate_clues(
+    islands: &[(IslandId, BTreeSet<Cell>)],
+    id: IslandId,
+    footprint: &BTreeSet<Cell>,
+    treasure: Cell,
+    kind: usize,
+) -> Vec<Clue> {
+    // half planes dont need the island cells
+    if kind == 2 {
+        return half_plane_clues(treasure);
+    }
+
+    let mut candidates = Vec::new();
+
+    for &cell in footprint {
+        match kind {
+            // disc around an island cell
+            0 => candidates.push(within_clue(cell, treasure)),
+            // outside a disc around an island cell
+            1 => {
+                if let Some(clue) = beyond_clue(cell, treasure) {
+                    candidates.push(clue);
+                }
+            }
+            // nearer to this island than to another one
+            3 => {
+                for (other_id, other_footprint) in islands {
+                    if *other_id != id {
+                        for &other_cell in other_footprint {
+                            if let Some(clue) = nearer_clue(cell, other_cell, treasure) {
+                                candidates.push(clue);
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // no true clue of this kind (can happen with Nearer): use a half plane
+    if candidates.is_empty() {
+        candidates = half_plane_clues(treasure);
+    }
+
+    candidates
+}
+
+/// Returns the candidate that leaves about `target` cells,
+/// skipping clues already given
+fn best_clue(candidates: &[Clue], possible: &[Cell], given: &[Clue], target: usize) -> Clue {
+    let mut best = candidates[0];
+    let mut best_gap = usize::MAX;
+
+    for &clue in candidates {
+        // cells left with this clue
+        let mut left: usize = 0;
+        for &cell in possible {
+            if clue.holds(cell) {
+                left += 1;
+            }
+        }
+
+        // distance from the target
+        let delta = left.abs_diff(target);
+        if delta < best_gap && !given.contains(&clue) {
+            best = clue;
+            best_gap = delta;
+        }
+    }
+
+    best
 }

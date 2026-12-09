@@ -590,3 +590,105 @@ mod treasure {
         assert_eq!(result_a, result_b);
     }
 }
+
+mod clues {
+    use super::*;
+
+    // helper function: builds a whole sea and returns the treasure and the clues
+    fn world_with_clues(seed: Seed, params: &Params) -> (Cell, Vec<Clue>) {
+        let mut sea = empty_sea(params.archipelago_radius);
+        let forbidden = forbidden_cells(&sea, params.archipelago_radius);
+        let mut generator = ChaCha12Rng::seed_from_u64(seed);
+        let islands = place_islands(&mut generator, params, &mut sea, &forbidden).unwrap();
+        place_cliffs(&mut generator, params, &mut sea, &forbidden).unwrap();
+        place_rocks(&mut generator, params, &mut sea, &forbidden).unwrap();
+        let treasure = place_treasure(&mut generator, &sea, &forbidden).unwrap();
+        let clues = make_clues(&mut generator, &sea, &islands, treasure);
+        (treasure, clues)
+    }
+
+    #[test]
+    fn within_clue_holds_on_the_treasure() {
+        let treasure = Cell { q: 2, r: -1 };
+        let clue = within_clue(Cell { q: -3, r: 1 }, treasure);
+        assert!(clue.holds(treasure));
+    }
+
+    #[test]
+    fn beyond_clue_holds_on_the_treasure() {
+        let treasure = Cell { q: 2, r: -1 };
+        let clue = beyond_clue(Cell { q: -3, r: 1 }, treasure).unwrap();
+        assert!(clue.holds(treasure));
+    }
+
+    #[test]
+    fn beyond_clue_on_the_treasure_is_none() {
+        let treasure = Cell { q: 2, r: -1 };
+        assert_eq!(beyond_clue(treasure, treasure), None);
+    }
+
+    #[test]
+    fn half_plane_clues_are_six_and_all_hold() {
+        let treasure = Cell { q: 2, r: -1 };
+        let clues = half_plane_clues(treasure);
+        assert_eq!(clues.len(), 6);
+        for clue in clues {
+            assert!(clue.holds(treasure));
+        }
+    }
+
+    #[test]
+    fn nearer_clue_puts_the_nearest_cell_first() {
+        let treasure = Cell { q: 0, r: 0 };
+        let near = Cell { q: 1, r: 0 };
+        let far = Cell { q: 3, r: 0 };
+        // same clue whatever the order of the two cells
+        assert_eq!(nearer_clue(near, far, treasure), Some(Clue::Nearer { a: near, b: far }));
+        assert_eq!(nearer_clue(far, near, treasure), Some(Clue::Nearer { a: near, b: far }));
+    }
+
+    #[test]
+    fn nearer_clue_with_a_tie_is_none() {
+        let treasure = Cell { q: 0, r: 0 };
+        // both at distance 2
+        assert_eq!(nearer_clue(Cell { q: 2, r: 0 }, Cell { q: -2, r: 0 }, treasure), None);
+    }
+
+    #[test]
+    fn every_island_gets_one_true_clue() {
+        let params = Params::default();
+        for seed in 0..10 {
+            let (treasure, clues) = world_with_clues(seed, &params);
+            assert_eq!(clues.len(), usize::from(params.island_count));
+            for clue in clues {
+                assert!(clue.holds(treasure));
+            }
+        }
+    }
+
+    #[test]
+    fn no_clue_is_given_twice() {
+        let params = Params::default();
+        for seed in 0..10 {
+            let (_, clues) = world_with_clues(seed, &params);
+            for i in 0..clues.len() {
+                for j in (i + 1)..clues.len() {
+                    assert_ne!(clues[i], clues[j]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn zero_islands_means_zero_clues() {
+        let params = Params::default().with_island_count(0);
+        let (_, clues) = world_with_clues(0, &params);
+        assert_eq!(clues, Vec::new());
+    }
+
+    #[test]
+    fn make_clues_is_deterministic() {
+        let params = Params::default();
+        assert_eq!(world_with_clues(7, &params), world_with_clues(7, &params));
+    }
+}
