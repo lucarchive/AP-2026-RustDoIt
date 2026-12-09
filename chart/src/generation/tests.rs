@@ -692,3 +692,74 @@ mod clues {
         assert_eq!(world_with_clues(7, &params), world_with_clues(7, &params));
     }
 }
+
+mod solvability {
+    use super::*;
+
+    #[test]
+    fn no_clues_is_not_solvable() {
+        let sea = empty_sea(2);
+        assert!(!is_solvable(&sea, Cell { q: 0, r: 0 }, &[]));
+    }
+
+    #[test]
+    fn a_clue_that_leaves_only_the_treasure_is_solvable() {
+        let sea = empty_sea(2);
+        let treasure = Cell { q: 0, r: 0 };
+        // a disc of radius 0 around the treasure is the treasure itself
+        let clue = Clue::Within {
+            centre: treasure,
+            radius: 0,
+        };
+        assert!(is_solvable(&sea, treasure, &[clue]));
+    }
+
+    #[test]
+    fn default_params_give_a_world() {
+        let params = Params::default();
+        for seed in 0..5 {
+            let world = generate(seed, &params).unwrap();
+            assert_eq!(world.islands.len(), usize::from(params.island_count));
+            // every island clue is true for the treasure
+            for island in &world.islands {
+                assert!(island.clue.holds(world.treasure));
+            }
+        }
+    }
+
+    #[test]
+    fn zero_islands_is_unsolvable() {
+        let params = Params::default()
+            .with_archipelago_radius(10)
+            .with_vision_range(1)
+            .with_island_count(0)
+            .with_cliff_count(0)
+            .with_rock_count(0);
+        assert_eq!(generate(0, &params).unwrap_err(), GenError::Unsolvable);
+    }
+
+    #[test]
+    fn radius_1_has_no_room_for_the_treasure() {
+        let params = Params::default()
+            .with_archipelago_radius(1)
+            .with_vision_range(0)
+            .with_island_count(0)
+            .with_cliff_count(0)
+            .with_rock_count(0);
+        assert_eq!(
+            generate(0, &params).unwrap_err(),
+            GenError::CantPlace {
+                item: GenErrItem::Treasure
+            }
+        );
+    }
+
+    #[test]
+    fn generate_is_deterministic() {
+        let params = Params::default();
+        // World cant be compared directly, so we compare how it is printed
+        let world_a = format!("{:?}", generate(3, &params));
+        let world_b = format!("{:?}", generate(3, &params));
+        assert_eq!(world_a, world_b);
+    }
+}

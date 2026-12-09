@@ -41,6 +41,9 @@ pub struct IslandSpec {
     pub seed: Seed,
 }
 
+// how many times to advance the seed
+const MAX_ATTEMPTS: u64 = 100;
+
 /// Generates the Archipelago
 /// # Errors
 /// Returns a `GenError` if the params are refues or the world not valid
@@ -54,6 +57,37 @@ pub fn generate(seed: Seed, params: &Params) -> Result<World, GenError> {
     // splits the seed into two seeds: one for the generation and one for the weather
     let (generation_seed, weather_seed) = generate_seeds(seed);
 
+    // if a world fails we throw it away and try the next seed
+    let mut result = Err(GenError::Unsolvable);
+    let mut attempt = 0;
+    let mut done = false;
+    while !done && attempt < MAX_ATTEMPTS {
+        result = generate_attempt(generation_seed.wrapping_add(attempt), weather_seed, params);
+
+        // only these errors can be fixed with another seed
+        let retry = matches!(
+            result,
+            Err(GenError::WaterNotConnected
+                | GenError::Unsolvable
+                | GenError::CantPlace {
+                    item: GenErrItem::Treasure
+                })
+        );
+        if !retry {
+            done = true;
+        }
+        attempt += 1;
+    }
+
+    result
+}
+
+/// tryies to build the world with the given seed
+///
+/// # Errors
+///
+/// Returns the `GenError` if the generations doesnt work out
+fn generate_attempt(generation_seed: Seed, weather_seed: Seed, params: &Params) -> Result<World, GenError> {
     // creates a random number generator from the generation seed
     let mut generator = ChaCha12Rng::seed_from_u64(generation_seed);
 
@@ -87,8 +121,75 @@ pub fn generate(seed: Seed, params: &Params) -> Result<World, GenError> {
     // giving the clue for each island
     let clues = make_clues(&mut generator, &map, &islands, treasure);
 
-    let _ = (islands, weather_seed, treasure, clues); // remove once used
-    Err(GenError::Unsolvable) // placeholder
+    // the clues together must leave only the treasure
+    if !is_solvable(&map, treasure, &clues) {
+        return Err(GenError::Unsolvable);
+    }
+
+    Ok(build_world(
+        &mut generator,
+        map,
+        islands,
+        &clues,
+        treasure,
+        weather_seed,
+        params.archipelago_radius,
+    ))
+}
+
+/// checks if the clues togheter indicate the treasure on a single water cell
+fn is_solvable(map: &BTreeMap<Cell, Terrain>, treasure: Cell, clues: &[Clue]) -> bool {
+    let mut left = Vec::new();
+    for (&cell, terrain) in map {
+        if terrain.is_water() {
+            // does every clue hold on this cell?
+            let mut all_hold = true;
+            for clue in clues {
+                if !clue.holds(cell) {
+                    all_hold = false;
+                }
+            }
+            if all_hold {
+                left.push(cell);
+            }
+        }
+    }
+
+    // only one cell is left, and it is the treasure
+    left.len() == 1 && left[0] == treasure
+}
+
+/// Puts everything together in the final `World`
+fn build_world(
+    generator: &mut ChaCha12Rng,
+    map: BTreeMap<Cell, Terrain>,
+    islands: Vec<(IslandId, BTreeSet<Cell>)>,
+    clues: &[Clue],
+    treasure: Cell,
+    weather_seed: Seed,
+    radius: u32,
+) -> World {
+    let mut specs = Vec::new();
+    for (i, (id, footprint)) in islands.into_iter().enumerate() {
+        let clue = clues[i];
+        // seed for the randomness of the single islands
+        let seed = generator.next_u64();
+        specs.push(IslandSpec {
+            id,
+            footprint,
+            clue,
+            seed,
+        });
+    }
+
+    let map = DefaultMap::try_new(radius, map).unwrap();
+
+    World {
+        map,
+        treasure,
+        islands: specs,
+        weather_seed,
+    }
 }
 
 /// Splits the game seed into `(generation_seed, weather_seed)`;
