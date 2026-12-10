@@ -194,6 +194,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustdoit-tommasocattelan-granny"
+version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code",
+]
+
+[[package]]
+name = "rustdoit-tommasocattelan-mother-in-law"
+version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
