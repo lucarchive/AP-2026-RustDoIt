@@ -6,8 +6,10 @@ pub mod generation;
 // delete after the wg merges the conformance branch
 pub mod wg;
 
+mod apply;
 mod chart;
 mod roster;
+mod rules;
 mod state;
 mod table;
 
