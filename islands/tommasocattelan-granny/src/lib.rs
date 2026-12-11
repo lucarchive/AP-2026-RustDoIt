@@ -185,3 +185,6 @@ impl Island for Granny {
         OptionalServiceResponse::Accepted(1)
     }
 }
+
+#[cfg(test)]
+mod tests;
