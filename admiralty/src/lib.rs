@@ -70,7 +70,6 @@ pub fn channels<M: common::geometry::Map + Clone + PartialEq + Send>(capacity: u
 }
 
 /// A [`ShipMain`] that builds a WG [`ShipTrait`] Ship on its manager and runs it.
-#[must_use]
 pub fn ship_main<M, S>() -> ShipMain<M>
 where
     M: common::geometry::Map + Clone + PartialEq + Send + 'static,
