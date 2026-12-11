@@ -239,3 +239,6 @@ impl Island for MotherInLaw {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
