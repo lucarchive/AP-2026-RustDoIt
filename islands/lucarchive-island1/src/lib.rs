@@ -3,6 +3,7 @@
 //! Concretely: this island gives strong Clues and does the bare minimun on ship repair.
 //! Clues Strat: after 3 rounds a rather strong Clue and after other 3 rounds the max Clue.
 //! Repair Strat: repairs only 1 hp on the first turn moored of a certain Ship (if hull is maxed then it is wasted)
+//! Moor Strat: camping on the island is inconvenient
 
 #![deny(unsafe_code)]
 #![deny(missing_docs)]
@@ -11,8 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 // importiamo tutte le librerie shared dovute
-use common::clues::{Bound, Clue};
-//use common::geometry::Cell;
+use common::clues::{Clue};
 use common::islandtrait::island::{HistoryResponse, Island, IslandInit, IslandResponse, MoorResponse, OptionalServiceResponse, RepairHullResponse};
 use common::islandtrait::types::{Round, ShipId};
 
@@ -26,16 +26,18 @@ const WAIT_TIME: u32 = 3;
 const REPAIR_HP: u32 = 1;
 
 // set amount to weaken the first clue given
-pub const FIRST_ANSWER_WEAKENING: u32 = 2;
+const FIRST_ANSWER_WEAKENING: u32 = 2;
 // AI Q: Are those stats too gimmicky?
 
+/// An Island to be visited only briefly
+#[derive(Clone, Debug)]
 pub struct MesianoIsland {
     clue: Clue,    // given Clue
     ships: BTreeSet<ShipId>,  // using a collection to reuse this code later
     history: BTreeMap<ShipId, Vec<Round>>,  // history of previous moorings
-    servedShips: BTreeSet<ShipId>,
+    served: BTreeSet<ShipId>,
     waited: BTreeMap<ShipId, u32>,
-    repairedShips: BTreeSet<ShipId>,
+    repaired: BTreeSet<ShipId>,
     weakened_given: BTreeSet<ShipId>,
     first_answer: Clue,
     round: Round,
@@ -43,20 +45,23 @@ pub struct MesianoIsland {
 
 impl Island for MesianoIsland {
     fn new(init: IslandInit) -> Self { Self {
-        clue: init.clue, ships: BTreeSet::new(),
+        clue: init.clue,
         ships: BTreeSet::new(),
         history: BTreeMap::new(),
-        servedShips: BTreeSet::new(),
+        served: BTreeSet::new(),
         waited: BTreeMap::new(),
-        repairedShips: BTreeSet::new(),
+        repaired: BTreeSet::new(),
         first_answer: weaken_first_answer(init.clue, init.params.archipelago_radius),
         weakened_given: BTreeSet::new(),
         round: 1,
     } }
 
     fn moor(&mut self, ship: ShipId){
-        //TODO history
+        if self.can_moor(ship) != MoorResponse::Accepted {
+            return;
+        }
         self.ships.insert(ship);
+        self.history.entry(ship).or_default().push(self.round);
     }
 
     fn can_moor(&self, ship: ShipId) -> MoorResponse {
@@ -82,7 +87,7 @@ impl Island for MesianoIsland {
         if !self.is_moored(ship) {
             return IslandResponse::Refused;
         }
-        if self.servedShips.contains(&ship) {
+        if self.served.contains(&ship) {
             return IslandResponse::NothingMore;
         }
         let left = self.rounds_left(ship);
@@ -91,7 +96,7 @@ impl Island for MesianoIsland {
         }
         if self.weakened_given.contains(&ship) || self.first_answer == self.clue {
             self.weakened_given.remove(&ship);
-            self.servedShips.insert(ship);
+            self.served.insert(ship);
             IslandResponse::Respond(self.clue)
         } else {
             self.weakened_given.insert(ship);
@@ -102,7 +107,7 @@ impl Island for MesianoIsland {
 
     fn remaining_wait(&self, ship: ShipId) -> Option<u32> {
         // gives round_left(ship) if there's stronger Clues to be given
-        if self.servedShips.contains(&ship) {
+        if self.served.contains(&ship) {
             None
         } else {
             Some(self.rounds_left(ship))
@@ -110,13 +115,13 @@ impl Island for MesianoIsland {
     }
 
     fn has_more_to_offer(&self, ship: ShipId) -> bool {
-        ! self.servedShips.contains(&ship)
+        ! self.served.contains(&ship)
     }
 
     fn round_advance(&mut self, round: Round) {
         self.round = round; // increases internal round counter
         for &ship in &self.ships {
-            if !self.servedShips.contains(&ship) {
+            if !self.served.contains(&ship) {
                 let waited = self.waited.entry(ship).or_insert(0);
                 *waited = waited.saturating_add(1);
             }
@@ -124,7 +129,7 @@ impl Island for MesianoIsland {
     }
 
     fn repair_hull(&mut self, ship: ShipId) -> RepairHullResponse {
-        if self.is_moored(ship) && self.repairedShips.insert(ship) {
+        if self.is_moored(ship) && self.repaired.insert(ship) {
             OptionalServiceResponse::Accepted(REPAIR_HP)
         } else {
             OptionalServiceResponse::Refused
@@ -150,7 +155,7 @@ impl Island for MesianoIsland {
 impl MesianoIsland {
     fn rounds_left(&self, ship: ShipId) -> u32 {
         let waited = self.waited.get(&ship).copied().unwrap_or(0);
-        WAIT_TIME - waited
+        WAIT_TIME.saturating_sub(waited) // si ferma a 0 invece di andare sotto
     }
 }
 
@@ -158,6 +163,6 @@ fn weaken_first_answer(clue: Clue, map_radius: u32) -> Clue {
     clue.weaken(map_radius, FIRST_ANSWER_WEAKENING).unwrap_or(clue)
 }
 
+//AI Q: generate some easy to read tests to try functionality
 #[cfg(test)]
 mod tests {}
-
