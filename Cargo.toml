@@ -9,7 +9,7 @@ edition = "2024"
 version = "0.1.0"
 
 [workspace.dependencies]
-common = { package = "ap-2026-common-code", git = "https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026", rev = "700e59a" }
+common = { package = "ap-2026-common-code", git = "https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026", rev = "265adbe" }
 crossbeam-channel = "0.5"                                                                                                              # WG choice: crossbeam + threads, no async
 log = "0.4"
 proptest = "1"
