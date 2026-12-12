@@ -484,6 +484,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustdoit-gill-islands"
+version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code",
+ "proptest",
+]
+
+[[package]]
 name = "rustdoit-harness"
 version = "0.1.0"
 dependencies = [
