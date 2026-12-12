@@ -4,15 +4,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
 use common::clues::Clue;
+use common::conformance::{Chart as ChartTrait, GenErrItem, GenError};
 use common::geometry::{Cell, DefaultMap, Map, visible};
 use common::islandtrait::island::IslandInit;
 use common::messages::messages::info_types::{Action, Outcome};
 use common::shared::{Params, Round, Seed, ShipId};
-use common::views::Report;
+use common::views::{Rejection, Report, ShipView, SpectatorView};
 
-use crate::generation::World;
+use crate::generation::{self, World};
 use crate::roster::{BasicRoster, Roster, pick_builder};
 use crate::state::{IslandSlot, ROSTER, SHIP_COUNT, ShipState, slot};
+use crate::wg;
 
 /// The log target of every Chart message.
 pub(crate) const LOG_TARGET: &str = "chart";
@@ -142,5 +144,100 @@ impl<R: Roster> Chart<R> {
     /// How many of the Clues issued to the Islands `clues` holds, exactly as issued.
     pub(crate) fn full_strength(&self, clues: &BTreeSet<Clue>) -> usize {
         clues.intersection(&self.issued).count()
+    }
+}
+
+/// Translates the generator's error into the Working Group's.
+fn convert(error: wg::GenError) -> GenError {
+    match error {
+        wg::GenError::VisionRangeTooHigh => GenError::VisionRangeTooHigh,
+        wg::GenError::CantPlace { item } => GenError::CantPlace {
+            item: match item {
+                wg::GenErrItem::Island => GenErrItem::Island,
+                wg::GenErrItem::Cliff => GenErrItem::Cliff,
+                wg::GenErrItem::Rock => GenErrItem::Rock,
+                wg::GenErrItem::Treasure => GenErrItem::Treasure,
+            },
+        },
+        wg::GenError::WaterNotConnected => GenError::WaterNotConnected,
+        wg::GenError::Unsolvable => GenError::Unsolvable,
+    }
+}
+
+impl<R: Roster> ChartTrait for Chart<R> {
+    type ValidatedAction = ValidatedAction;
+
+    /// Generates the Archipelago and places one Island implementation from `R` on each footprint.
+    ///
+    /// # Errors
+    ///
+    /// The generator's error, translated into the Working Group's [`GenError`].
+    fn generate(seed: Seed, params: &Params) -> Result<Self, GenError> {
+        let world = generation::generate(seed, params).map_err(convert)?;
+        Ok(Self::from_world(world, *params))
+    }
+
+    /// Never changes the state.
+    ///
+    /// # Errors
+    ///
+    /// The [`Rejection`] that explains why the action is illegal right now.
+    fn validate(&self, ship: ShipId, action: &Action) -> Result<ValidatedAction, Rejection> {
+        self.check(ship, action)?;
+        Ok(ValidatedAction { ship, action: *action })
+    }
+
+    fn apply(&mut self, action: ValidatedAction) {
+        match self.check(action.ship, &action.action) {
+            Ok(plan) => self.execute(action.ship, plan),
+            Err(reason) => log::warn!(
+                target: LOG_TARGET,
+                "dropped stale action {:?} of {:?}: {reason:?}",
+                action.action,
+                action.ship
+            ),
+        }
+    }
+
+    fn advance_round(&mut self) -> Vec<Report> {
+        self.close_round()
+    }
+
+    fn view_for(&self, ship: ShipId) -> Option<ShipView> {
+        self.ship_view(ship)
+    }
+
+    fn spectator_view(&self) -> SpectatorView {
+        self.full_view()
+    }
+
+    fn outcome(&self) -> Option<Outcome> {
+        self.outcome.clone()
+    }
+
+    fn params(&self) -> Params {
+        self.params
+    }
+
+    fn map(&self) -> &impl Map {
+        &self.map
+    }
+
+    fn weather_seed(&self) -> Seed {
+        self.weather_seed
+    }
+
+    fn round(&self) -> Round {
+        self.round
+    }
+
+    fn is_sunken(&self, ship_id: ShipId) -> bool {
+        self.afloat(ship_id).is_none()
+    }
+
+    fn learn(&mut self, to: ShipId, clues: &[Clue]) {
+        if let Some(i) = slot(to).filter(|&i| self.ships[i].is_afloat()) {
+            self.ships[i].clues.extend(clues.iter().copied());
+        }
     }
 }
