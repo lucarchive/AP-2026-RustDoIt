@@ -15,5 +15,8 @@ mod state;
 mod table;
 mod views;
 
+#[cfg(test)]
+mod tests;
+
 pub use chart::{Chart, ValidatedAction};
 pub use roster::{BasicIsland, BasicRoster, IslandBuilder, Roster, boxed};
