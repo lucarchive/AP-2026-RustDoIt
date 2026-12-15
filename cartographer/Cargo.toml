@@ -1,0 +1,12 @@
+[package]
+name = "cartographer"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+common = { workspace = true }
+crossbeam-channel = { workspace = true }
+log = { workspace = true }
+
+[lints]
+workspace = true
