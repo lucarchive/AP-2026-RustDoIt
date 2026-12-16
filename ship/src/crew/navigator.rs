@@ -290,6 +290,9 @@ fn estimate_wait<T: Map>(mem: &Memory<T>, island: IslandId) -> u32 {
     params.round_cap / (4 * u32::from(params.island_count.max(1)))
 }
 
+// ====================
+// ======= TEST =======
+// ==================== 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
