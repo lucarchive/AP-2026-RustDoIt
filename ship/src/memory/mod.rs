@@ -10,6 +10,7 @@ use common::shared::{Params, Seed, ShipId};
 use crate::tuning::Tuning;
 use beliefs::Beliefs;
 use sea_map::{Ci, SeaMap};
+use state::State;
 
 /// Data from `Welcome`
 pub struct ShipWelcome<T: Map> {
@@ -31,9 +32,10 @@ pub struct Memory<T: Map> {
     pub sea_map: SeaMap<T>,
     /// Clues and candidates
     pub beliefs: Beliefs,
+    /// Our ship and what we saw
+    pub state: State,
     /// Tunable numbers
     pub tuning: Tuning,
-    // TODO A3: state
 }
 
 impl<T: Map> Memory<T> {
@@ -48,9 +50,11 @@ impl<T: Map> Memory<T> {
             welcome.wind_seed,
         );
         let beliefs = Beliefs::new(sea_map.admissible());
+        let state = State::initial(sea_map.start(), welcome.params.hull_strength);
         Self {
             sea_map,
             beliefs,
+            state,
             tuning,
         }
     }
@@ -58,8 +62,7 @@ impl<T: Map> Memory<T> {
     /// Our cell
     #[must_use]
     pub fn here(&self) -> Option<Ci> {
-        // TODO A3: use state.position
-        self.sea_map.index(self.sea_map.start())
+        self.sea_map.index(self.state.position)
     }
 
     /// How far ahead routes look
