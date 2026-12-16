@@ -101,7 +101,7 @@ fn initial_ask_returns_wait() {
     let ship = ShipId(1);
 
     mil.moor(ship);
-    assert_eq!(mil.ask_clue(ship), IslandResponse::Wait(6));
+    assert_eq!(mil.ask_clue(ship), IslandResponse::Wait(3));
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn leaving_early_triggers_ban_and_penalty() {
 
     mil.moor(ship);
     assert_eq!(mil.ask_history(ship), OptionalServiceResponse::Refused);
-    assert_eq!(mil.ask_clue(ship), IslandResponse::Wait(10));
+    assert_eq!(mil.ask_clue(ship), IslandResponse::Wait(7));
 }
 
 #[test]

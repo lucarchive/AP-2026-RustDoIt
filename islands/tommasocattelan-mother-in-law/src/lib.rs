@@ -178,6 +178,14 @@ impl Island for MotherInLaw {
             self.served.insert(ship);
             return IslandResponse::Respond(self.clue);
         }
+
+        // in the first part of the wait she is still talking about other things:
+        // the ship waits until the last part, when the vague clue comes
+        // (a nearer clue has no vague clue, so the ship waits for the full one)
+        if left > self.wait / 2 && !matches!(self.clue, Clue::Nearer { .. }) {
+            return IslandResponse::Wait(left - self.wait / 2);
+        }
+
         // in the last part of the wait she gets to the point and gives a vague clue
         if left <= self.wait / 2
             // (if the clue is a nearer one then the ship just waits)
