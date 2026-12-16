@@ -14,7 +14,7 @@ use crate::memory::sea_map::direction;
 /// Why the Guard discarded an action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Discard {
-    /// We sank, or the Memory does not know where we are: only `Hold`.
+    /// We sank, or the `SeaMap` does not know our cell: only `Hold` may be sent.
     Sunk,
     /// `Move` to a cell that is not a neighbour.
     NotNeighbour,
@@ -64,14 +64,15 @@ pub fn check<T: Map>(mem: &Memory<T>, action: Action) -> Result<(), Discard> {
     if mem.state.sunk {
         return Err(Discard::Sunk);
     }
+    // Every check below reads our cell. If the SeaMap does not know it, the Memory is
+    // inconsistent and no action can be trusted (spec §5.9): we hold, as if sunk.
+    let here = mem.here().ok_or(Discard::Sunk)?;
     match action {
         Action::Move { to } => check_move(mem, to),
         Action::Moor { island } => {
             if mem.state.moored {
                 return Err(Discard::AlreadyMoored);
             }
-            // Without our cell in the SeaMap the Memory is inconsistent (spec §5.9).
-            let here = mem.here().ok_or(Discard::Sunk)?;
             if mem.sea_map.islands_beside(here).contains(&island) {
                 Ok(())
             } else {
@@ -87,7 +88,6 @@ pub fn check<T: Map>(mem: &Memory<T>, action: Action) -> Result<(), Discard> {
         }
         Action::Bombard { target } => check_bombard(mem, target),
         Action::Declare => {
-            let here = mem.here().ok_or(Discard::Sunk)?;
             if mem.beliefs.contains(here) {
                 Ok(())
             } else {
@@ -154,9 +154,8 @@ fn check_bombard<T: Map>(mem: &Memory<T>, target: ShipId) -> Result<(), Discard>
 /// 1. Drops letters to ourselves, to a ship not in the roster, or to a ship that sank.
 /// 2. Keeps at most [`MAX_LETTERS`] letters, in the order received.
 /// 3. In every letter keeps at most [`MAX_CLUES`] clues.
-/// 4. Cuts the text to [`MAX_CHARACTERS`] **bytes** without splitting a character. The
-///    Common Code counts characters, and there are always at least as many bytes as
-///    characters: so the limit holds in every case.
+/// 4. Cuts the text to [`MAX_CHARACTERS`] characters (`char`s, as the Common Code counts
+///    them in `ShipToAdmiralty`), so an accented or emoji text keeps all 256.
 ///
 /// Going over a limit loses the whole submission, action included (protocol §9.1): that
 /// is why we cut first. Never panics.
@@ -174,16 +173,12 @@ pub fn check_mail<T: Map>(mem: &Memory<T>, mail: Vec<Letter>) -> Vec<Letter> {
         .collect()
 }
 
-/// Cuts `text` to at most `max` bytes, going back to a character boundary.
+/// Cuts `text` to at most `max` characters. `char_indices` gives only boundaries, so
+/// `truncate` never splits a character and never panics.
 fn cut_text(text: &mut String, max: usize) {
-    if text.len() <= max {
-        return;
+    if let Some((end, _)) = text.char_indices().nth(max) {
+        text.truncate(end);
     }
-    let mut n = max;
-    while !text.is_char_boundary(n) {
-        n -= 1; // n > 0: index 0 is always a boundary
-    }
-    text.truncate(n);
 }
 
 #[cfg(test)]
@@ -295,6 +290,20 @@ mod tests {
         mem.state.position = Cell { q: 50, r: 0 };
         assert_eq!(check(&mem, Action::Declare), Err(Discard::Sunk));
         assert_eq!(check(&mem, Action::Moor { island: IslandId(0) }), Err(Discard::Sunk));
+        // Also a Move to a real neighbour of the wrong cell, and a shot: never trusted.
+        mem.state.position = Cell { q: 5, r: 0 };
+        mem.state.visible = vec![(ShipId(1), Cell { q: 3, r: 0 })];
+        assert_eq!(
+            check(
+                &mem,
+                Action::Move {
+                    to: Cell { q: 4, r: 0 }
+                }
+            ),
+            Err(Discard::Sunk)
+        );
+        assert_eq!(check(&mem, Action::Bombard { target: ShipId(1) }), Err(Discard::Sunk));
+        assert_eq!(check(&mem, Action::Hold), Ok(()));
     }
 
     // --- Move ----------------------------------------------------------------
@@ -493,7 +502,7 @@ mod tests {
     #[test]
     fn mail_cut_to_the_limits() {
         let mem = memory();
-        // 300 characters with accented letters: 2 bytes each, 600 bytes.
+        // 300 accented characters (600 bytes): the limit counts characters, not bytes.
         let text: String = "è".repeat(300);
         let mail: Vec<Letter> = (1..=5).map(|to| letter(to, 6, &text)).collect();
         let cut = check_mail(&mem, mail);
@@ -505,8 +514,8 @@ mod tests {
         );
         for l in &cut {
             assert_eq!(l.clues.len(), 4);
-            assert!(l.text.len() <= 256);
-            assert_eq!(l.text.chars().count(), 128, "no character split");
+            assert_eq!(l.text.chars().count(), 256, "cut to exactly 256 characters");
+            assert!(l.text.chars().all(|c| c == 'è'), "no character split");
         }
     }
 
@@ -581,7 +590,7 @@ mod tests {
             prop_assert!(cut.len() <= 3);
             for l in &cut {
                 prop_assert!(l.clues.len() <= 4);
-                prop_assert!(l.text.len() <= 256);
+                prop_assert!(l.text.chars().count() <= 256);
                 prop_assert!(l.to != ShipId(0) && l.to.0 < 6);
             }
         }
