@@ -10,7 +10,7 @@ use common::islandtrait::island::{
 };
 use common::messages::messages::info_types::{Action, Outcome};
 use common::shared::{IslandId, Round, ShipId};
-use common::views::{Event, Rejection, ShipStatus};
+use common::views::{Event, Rejection, Report, ShipStatus};
 
 use super::{ORIGIN, Sea, cell, find, play, put, ships};
 use crate::roster::{IslandBuilder, Roster, boxed};
@@ -167,7 +167,10 @@ fn a_rock_sinks_a_ship_with_one_hit_point_and_nobody_inherits() {
         |e| matches!(e, Event::Sunk { ship, by: None } if *ship == ShipId(0)),
     );
     assert_eq!(sunk.len(), 1);
-    assert!(find(&reports, |e| matches!(e, Event::Inherited { .. })).is_empty());
+    assert_eq!(
+        find(&reports, |e| matches!(e, Event::Inherited { .. })),
+        Vec::<&Report>::new()
+    );
 }
 
 #[test]
@@ -240,7 +243,10 @@ fn a_target_that_sailed_away_first_makes_the_shot_illegal() {
         Err(Rejection::OutOfRange)
     );
     let reports = chart.advance_round();
-    assert!(find(&reports, |e| matches!(e, Event::Missed { .. })).is_empty());
+    assert_eq!(
+        find(&reports, |e| matches!(e, Event::Missed { .. })),
+        Vec::<&Report>::new()
+    );
 }
 
 #[test]
@@ -363,7 +369,7 @@ fn a_correct_declaration_ends_the_game_at_once() {
         |e| matches!(e, Event::Declared { ship, cell } if *ship == ShipId(3) && *cell == TREASURE),
     );
     assert_eq!(declared[0].to, ships(&[0, 1, 2, 3, 4, 5]));
-    assert!(chart.advance_round().is_empty());
+    assert_eq!(chart.advance_round(), Vec::<Report>::new());
 }
 
 #[test]
@@ -706,7 +712,10 @@ fn an_ally_that_sinks_ends_the_alliance_without_announcement() {
     assert_eq!(chart.ships[0].ally, None);
     assert_eq!(chart.ships[2].proposal, None, "proposals to a sunk ship vanish");
     let reports = chart.advance_round();
-    assert!(find(&reports, |e| matches!(e, Event::AllianceBroken { .. })).is_empty());
+    assert_eq!(
+        find(&reports, |e| matches!(e, Event::AllianceBroken { .. })),
+        Vec::<&Report>::new()
+    );
 }
 
 // ---------------------------------------------------------------- views and the end
