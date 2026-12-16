@@ -126,18 +126,18 @@ impl Proposal {
 pub struct Context<'a> {
     /// Current round
     pub round: Round,
+    /// Earliest arrival times from our cell, computed once per round
+    pub arrivals: &'a Arrivals,
     /// Round stopwatch
     pub stopwatch: &'a Stopwatch,
-    // TODO stub: add `pub arrivals: &'a Arrivals` once compute::routes is implemented
 }
 
 /// Crew member that inspects state and proposes actions
 pub trait Pirate<T: Map> {
     /// Pirate name for the logbook
     fn name(&self) -> &'static str;
-    /// Produces zero or more proposals
-    // TODO stub: pass `mem: &Memory<T>` instead of `map: &T` once memory::Memory is ready
-    fn propose(&mut self, map: &T, ctx: &Context<'_>) -> Vec<Proposal>;
+    /// Produces zero or more proposals; reads the memory, never changes it
+    fn propose(&mut self, mem: &Memory<T>, ctx: &Context<'_>) -> Vec<Proposal>;
 }
 
 /// Container holding all pirates
@@ -149,11 +149,10 @@ pub struct Crew {
 }
 
 impl Crew {
-    /// collects proposals from every pirate in fixed order
-    // TODO stub: take `mem: &Memory<T>`
-    pub fn propose<T: Map>(&mut self, map: &T, ctx: &Context<'_>) -> Vec<Proposal> {
-        // TODO stub: needs sefl.digger
-        self.navigator.propose(map, ctx)
+    /// Collects proposals from every pirate in fixed order
+    pub fn propose<T: Map>(&mut self, mem: &Memory<T>, ctx: &Context<'_>) -> Vec<Proposal> {
+        // TODO stub: add self.digger.propose(mem, ctx) once crew::digger is implemented
+        self.navigator.propose(mem, ctx)
     }
 }
 
