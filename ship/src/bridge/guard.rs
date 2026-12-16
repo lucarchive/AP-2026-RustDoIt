@@ -1,8 +1,7 @@
-//! The guard: last check before sending. Owner: Majheaale (C1, spec v1.5 §5.9).
+//! The guard: last check before sending.
 //!
-//! Every action the Admiralty rejects is a lost round, so the Guard repeats the checks of
-//! main §5.4 with what the ship knows. It is a pure function: it reads the Memory, does
-//! not change it and does not log anything (the Logbook does that).
+//! Every action the Admiralty rejects is a lost round, so the Guard repeats the checks 
+//!  with what the ship knows.).
 
 use common::geometry::{Cell, Map, visible};
 use common::messages::messages::info_types::{Action, Letter, MAX_CHARACTERS, MAX_CLUES, MAX_LETTERS};
@@ -48,8 +47,7 @@ pub enum Discard {
     Unknown,
 }
 
-/// Checks an action against the rules of main §5.4 and what we know.
-///
+
 /// The checks run in the order of the spec §5.9 table and the first one that fails is
 /// returned: the order is part of the contract, the tests check it. `Hold` always passes,
 /// even once sunk. Never panics.
@@ -65,7 +63,7 @@ pub fn check<T: Map>(mem: &Memory<T>, action: Action) -> Result<(), Discard> {
         return Err(Discard::Sunk);
     }
     // Every check below reads our cell. If the SeaMap does not know it, the Memory is
-    // inconsistent and no action can be trusted (spec §5.9): we hold, as if sunk.
+    // inconsistent and no action can be trusted: we hold, as if sunk.
     let here = mem.here().ok_or(Discard::Sunk)?;
     match action {
         Action::Move { to } => check_move(mem, to),
@@ -114,7 +112,7 @@ fn check_move<T: Map>(mem: &Memory<T>, to: Cell) -> Result<(), Discard> {
     let i = sea_map.index(to).ok_or(Discard::Land)?;
     let d = direction(state.position, to).ok_or(Discard::NotNeighbour)?;
     // A rock may be crossed only if the tuning allows it and the hull stays above zero:
-    // the damage is always `rock_damage()` (main §2.2).
+    // the damage is always `rock_damage()`.
     let hull_too_low = state.hull <= sea_map.params().rock_damage();
     if sea_map.is_rock(i) && (mem.tuning.rocks_forbidden || hull_too_low) {
         return Err(Discard::Rock);
@@ -157,7 +155,7 @@ fn check_bombard<T: Map>(mem: &Memory<T>, target: ShipId) -> Result<(), Discard>
 /// 4. Cuts the text to [`MAX_CHARACTERS`] characters (`char`s, as the Common Code counts
 ///    them in `ShipToAdmiralty`), so an accented or emoji text keeps all 256.
 ///
-/// Going over a limit loses the whole submission, action included (protocol §9.1): that
+/// Going over a limit loses the whole submission, action included: that
 /// is why we cut first. Never panics.
 #[must_use]
 pub fn check_mail<T: Map>(mem: &Memory<T>, mail: Vec<Letter>) -> Vec<Letter> {
@@ -183,7 +181,7 @@ fn cut_text(text: &mut String, max: usize) {
 
 #[cfg(test)]
 mod tests {
-    //! C1 tests, with a Memory built by hand on a map of radius 4 (spec §5.9).
+    //!tests, with a Memory built by hand on a map of radius 4.
 
     use common::clues::Clue;
     use common::geometry::{Cell, DefaultMap, Direction, Terrain};
