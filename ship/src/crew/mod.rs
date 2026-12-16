@@ -145,14 +145,16 @@ pub trait Pirate<T: Map> {
 pub struct Crew {
     /// Handles islands, mooring, defence and escape
     pub navigator: navigator::Navigator,
-    // TODO stub: add `pub digger: digger::Digger` once crew::digger is implemented
+    /// Declares and digs
+    pub digger: digger::Digger,
 }
 
 impl Crew {
     /// Collects proposals from every pirate in fixed order
     pub fn propose<T: Map>(&mut self, mem: &Memory<T>, ctx: &Context<'_>) -> Vec<Proposal> {
-        // TODO stub: add self.digger.propose(mem, ctx) once crew::digger is implemented
-        self.navigator.propose(mem, ctx)
+        let mut all = self.navigator.propose(mem, ctx);
+        all.extend(self.digger.propose(mem, ctx));
+        all
     }
 }
 
