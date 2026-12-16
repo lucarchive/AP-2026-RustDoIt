@@ -14,7 +14,6 @@ use common::views::{Rejection, Report, ShipView, SpectatorView};
 use crate::generation::{self, World};
 use crate::roster::{BasicRoster, Roster, pick_builder};
 use crate::state::{IslandSlot, ROSTER, SHIP_COUNT, ShipState, slot};
-use crate::wg;
 
 /// The log target of every Chart message.
 pub(crate) const LOG_TARGET: &str = "chart";
@@ -148,19 +147,21 @@ impl<R: Roster> Chart<R> {
 }
 
 /// Translates the generator's error into the Working Group's.
-fn convert(error: wg::GenError) -> GenError {
+fn convert(error: GenError) -> GenError {
     match error {
-        wg::GenError::VisionRangeTooHigh => GenError::VisionRangeTooHigh,
-        wg::GenError::CantPlace { item } => GenError::CantPlace {
+        GenError::VisionRangeTooHigh => GenError::VisionRangeTooHigh,
+        GenError::CantPlace { item } => GenError::CantPlace {
             item: match item {
-                wg::GenErrItem::Island => GenErrItem::Island,
-                wg::GenErrItem::Cliff => GenErrItem::Cliff,
-                wg::GenErrItem::Rock => GenErrItem::Rock,
-                wg::GenErrItem::Treasure => GenErrItem::Treasure,
+                GenErrItem::Island => GenErrItem::Island,
+                GenErrItem::Cliff => GenErrItem::Cliff,
+                GenErrItem::Rock => GenErrItem::Rock,
+                GenErrItem::Treasure => GenErrItem::Treasure,
+                _ => item,
             },
         },
-        wg::GenError::WaterNotConnected => GenError::WaterNotConnected,
-        wg::GenError::Unsolvable => GenError::Unsolvable,
+        GenError::WaterNotConnected => GenError::WaterNotConnected,
+        GenError::Unsolvable => GenError::Unsolvable,
+        _ => error,
     }
 }
 
