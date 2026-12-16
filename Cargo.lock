@@ -500,7 +500,6 @@ version = "0.1.0"
 dependencies = [
  "ap-2026-common-code",
  "rand",
- "thiserror",
 ]
 
 [[package]]
