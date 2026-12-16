@@ -5,6 +5,9 @@ pub mod digger;
 pub mod navigator;
 
 use crate::bridge::stopwatch::Stopwatch;
+use crate::compute::routes::Arrivals;
+use crate::memory::Memory;
+use crate::memory::sea_map::Ci;
 use common::geometry::Map;
 use common::messages::harness_prelude::Action;
 use common::shared::{IslandId, Round, ShipId};
@@ -154,4 +157,23 @@ impl Crew {
     }
 }
 
-// TODO stub: add `pub fn towards(...)` once Memory and Arrivals exist
+/// Next action to go to cell `a`
+#[must_use]
+pub fn towards<T: Map>(mem: &Memory<T>, arrivals: &Arrivals, a: Ci) -> Option<Action> {
+    let step = arrivals.first_step(a)?;
+    let range = mem.sea_map.params().bombard_range;
+
+    // a ship blocking the next two cells: shoot it if we can
+    for v in arrivals.route_start(a, 2) {
+        let Some(cell) = mem.sea_map.cell(v) else {
+            continue;
+        };
+        for &(ship, ship_cell) in &mem.state.visible {
+            if ship_cell == cell && mem.state.position.distance(cell) <= range {
+                return Some(Action::Bombard { target: ship });
+            }
+        }
+    }
+
+    step.action(&mem.sea_map)
+}
