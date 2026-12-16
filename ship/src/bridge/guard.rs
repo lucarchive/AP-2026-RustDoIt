@@ -1,7 +1,7 @@
 //! The guard: last check before sending.
 //!
 //! Every action the Admiralty rejects is a lost round, so the Guard repeats the checks 
-//!  with what the ship knows.).
+//! with what the ship knows.
 
 use common::geometry::{Cell, Map, visible};
 use common::messages::messages::info_types::{Action, Letter, MAX_CHARACTERS, MAX_CLUES, MAX_LETTERS};
@@ -47,7 +47,8 @@ pub enum Discard {
     Unknown,
 }
 
-
+/// Checks an action against the rules of main and what we know.
+///
 /// The checks run in the order of the spec §5.9 table and the first one that fails is
 /// returned: the order is part of the contract, the tests check it. `Hold` always passes,
 /// even once sunk. Never panics.
