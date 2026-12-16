@@ -64,11 +64,9 @@ fn handle<T: Map + Clone + PartialEq + Send>(
             let (action, outbox) = match brain.as_mut() {
                 Some(ship_brain) => {
                     let timer = Stopwatch::start(deadline_ms, tuning.budget_percent);
-                    (
-                        ship_brain.decide(round, &view, &timer),
-                        // TODO stub: call guard::check_mail(&ship_brain.mem, Vec::new())
-                        Vec::new(),
-                    )
+                    let action = ship_brain.decide(round, &view, &timer);
+                    // the ship writes no letters: the guard still trims the outbox to the protocol limits
+                    (action, guard::check_mail(&ship_brain.mem, Vec::new()))
                 }
                 None => (Action::Hold, Vec::new()),
             };

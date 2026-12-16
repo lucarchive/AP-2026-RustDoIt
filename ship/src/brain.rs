@@ -2,10 +2,12 @@
 
 use std::collections::BTreeSet;
 
+use crate::bridge::guard;
 use crate::bridge::stopwatch::Stopwatch;
 use crate::compute::routes::arrivals;
 use crate::crew::captain::Captain;
-use crate::crew::{Context, Crew};
+use crate::crew::{Context, Crew, Proposal};
+use crate::logbook::Logbook;
 use crate::lookout;
 use crate::memory::{Memory, ShipWelcome};
 use crate::tuning::Tuning;
@@ -22,17 +24,22 @@ pub struct Brain<T: Map> {
     pub crew: Crew,
     /// Puts the proposals in line
     pub captain: Captain,
-    // TODO stub: add the Logbook once it is in main
+    /// Writes one line per round, plus warnings and the end of the game
+    pub logbook: Logbook,
 }
 
 impl<T: Map> Brain<T> {
     /// Builds the brain from the `Welcome` content.
     #[must_use]
     pub fn new(welcome: ShipWelcome<T>, tuning: Tuning) -> Self {
+        let mem = Memory::new(welcome, tuning);
+        let logbook = Logbook::new(mem.sea_map.me());
+        logbook.welcome(&mem);
         Self {
-            mem: Memory::new(welcome, tuning),
+            mem,
             crew: Crew::default(),
             captain: Captain::new(),
+            logbook,
         }
     }
 
@@ -76,26 +83,44 @@ impl<T: Map> Brain<T> {
         let proposals = self.crew.propose(&self.mem, &ctx);
         let ordered = self.captain.order(self.mem.sea_map.map(), proposals);
 
-        // TODO stub: try the proposals in order with guard::check, and then log the discarded ones
-        let action = ordered.first().map_or(Action::Hold, |p| p.action);
+        let action = self.first_legal(round, &ordered);
         // the only write to the memory outside the lookout
         self.mem.state.last_action = Some(action);
         action
     }
 
+    /// The first proposal the guard accepts, in the captain's order; the discarded ones go to
+    /// the logbook. `Hold` if the guard discards them all.
+    fn first_legal(&self, round: Round, ordered: &[Proposal]) -> Action {
+        for proposal in ordered {
+            match guard::check(&self.mem, proposal.action) {
+                Ok(()) => {
+                    self.logbook.decision(&self.mem, round, proposal);
+                    return proposal.action;
+                }
+                Err(discard) => self.logbook.discard(round, proposal, discard),
+            }
+        }
+        Action::Hold
+    }
+
     /// Updates memory and logbook with the round results.
     pub fn record_result(&mut self, round: Round, events: &[Event], mail: &[Delivered], rejection: Option<Rejection>) {
+        if round != self.mem.state.round {
+            self.logbook
+                .warning(round, "round result for a round that is not the current one");
+        }
         lookout::on_round_result(&mut self.mem, round, events, mail, rejection);
-        // TODO stub: write the round in the logbook once they finally do it
+        self.logbook.result(&self.mem, round, events, mail, rejection);
     }
 
     /// Writes log of a failed submission
-    pub fn send_failed(&self, _round: Round) {
-        // TODO stub: log warning via logbook
+    pub fn send_failed(&self, round: Round) {
+        self.logbook.warning(round, "the submission could not be sent");
     }
 
     /// Logs the end of the game
-    pub fn game_over(&self, _round: Round, _reason: EndReason, _outcome: Option<&Outcome>) {
-        // TODO stub: write final outcome to logbook
+    pub fn game_over(&self, round: Round, reason: EndReason, outcome: Option<&Outcome>) {
+        self.logbook.end(round, reason, outcome);
     }
 }
