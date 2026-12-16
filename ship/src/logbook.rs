@@ -1,13 +1,12 @@
-//! The logbook: the ship's decisions, with the `logging` crate.
-//!
-//! The Logbook writes on the target `ship::<id> with the context
+//! The logbook: the ship's decisions, with the `logging` crate. Owner: Majheaale
+//! The Logbook writes on the target `ship::<id>` with the context
 //! `LogContext { source: Ship(me), round, dir: None, ship: Some(me) }`: `dir` stays
 //! `None` because the Logbook records decisions, not channel messages. The messages
 //! (`dir: recv` and `dir: send`) are already logged by the Common Code, inside
 //! `ShipChannelManager`. The Brain opens the round span, so the text does not repeat
 //! the round.
 //!
-//! **Never in the log:** the round token, the wind seed, guesses about the game mod
+//! **Never in the log:** the round token, the wind seed, guesses about the game mode
 
 use common::geometry::Map;
 use common::islandtrait::island::IslandResponse;
@@ -174,7 +173,6 @@ impl Logbook {
             island: Some(i.0),
             ..Fields::default()
         };
-
         match event {
             // Who fires at us, or whom we hit.
             Event::Fired { by, target } => ship(if *target == self.me { *by } else { *target }),
@@ -239,7 +237,8 @@ pub fn action_name(action: &Action) -> &'static str {
 /// The name of a rejection, for the `rejection` field of the log (for example
 /// `"NotMoored"`).
 ///
-/// A complete `match` without `_`: `Rejection` is not `#[non_exhaustive]`
+/// A complete `match` without `_`: `Rejection` is not `#[non_exhaustive]`, so if the WG
+/// adds a rejection the compiler tells us.
 #[must_use]
 pub fn rejection_name(rejection: &Rejection) -> &'static str {
     match rejection {
