@@ -292,7 +292,7 @@ fn estimate_wait<T: Map>(mem: &Memory<T>, island: IslandId) -> u32 {
 
 // ====================
 // ======= TEST =======
-// ==================== 
+// ====================
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
