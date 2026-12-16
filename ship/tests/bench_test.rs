@@ -639,7 +639,7 @@ fn always_hold_ship_reaches_round_max() {
     assert!(!result.won);
     assert_eq!(result.round, 20);
     assert_eq!(result.actions, vec![Action::Hold; 20]);
-        assert_eq!(result.refusals, Vec::new());
+    assert_eq!(result.refusals, Vec::new());
     assert_eq!(result.late, 0);
 
     let seen = SEEN.lock().expect("no other test panicked holding the lock");
