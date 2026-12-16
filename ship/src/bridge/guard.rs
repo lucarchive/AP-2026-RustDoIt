@@ -1,6 +1,6 @@
 //! The guard: last check before sending.
 //!
-//! Every action the Admiralty rejects is a lost round, so the Guard repeats the checks 
+//! Every action the Admiralty rejects is a lost round, so the Guard repeats the checks
 //! with what the ship knows.
 
 use common::geometry::{Cell, Map, visible};
