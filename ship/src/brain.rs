@@ -81,7 +81,7 @@ impl<T: Map> Brain<T> {
             stopwatch,
         };
         let proposals = self.crew.propose(&self.mem, &ctx);
-        let ordered = self.captain.order(self.mem.sea_map.map(), proposals);
+        let ordered = self.captain.order(&self.mem, proposals);
 
         let action = self.first_legal(round, &ordered);
         // the only write to the memory outside the lookout
@@ -319,7 +319,7 @@ mod tests {
     // ---- decide ----
 
     /// Out of time, the brain sends `Hold` at once instead of thinking past the deadline (main
-    /// §6.1: a late ship is recorded as playing `Hold`).
+    /// a late ship is recorded as playing `Hold`).
     #[test]
     fn decide_holds_when_the_stopwatch_has_expired() {
         let mut brain = fresh_brain();
@@ -331,7 +331,7 @@ mod tests {
         assert_eq!(action, Action::Hold);
     }
 
-    /// A sunk ship only sends `Hold` (protocol §7.1).
+    /// A sunk ship only sends `Hold`.
     #[test]
     fn decide_holds_when_the_view_says_the_ship_is_sunk() {
         let mut brain = fresh_brain();
@@ -407,7 +407,7 @@ mod tests {
         assert_eq!(brain.mem.state.position, elsewhere);
     }
 
-    /// The brain never moves into a cell held by a ship it sees (spec §5.9: `CellOccupied`):
+    /// The brain never moves into a cell held by a ship it sees:
     /// here a rival sits on the first cell of the route the brain would take.
     #[test]
     fn decide_never_moves_into_a_cell_held_by_a_visible_ship() {
@@ -525,7 +525,7 @@ mod tests {
     }
 
     /// A result for another round (older or newer) only gets a warning: no panic, and the
-    /// current round does not change (protocol §7.3: results are keyed by round).
+    /// current round does not change.
     #[test]
     fn record_result_for_another_round_does_not_panic_or_change_the_round() {
         let mut brain = fresh_brain();
@@ -548,7 +548,7 @@ mod tests {
     }
 
     /// The end of the game is only logged, for every reason, with or without an outcome: it
-    /// never panics (protocol §7.1: after `GameOver` the ship returns).
+    /// never panics.
     #[test]
     fn game_over_does_not_panic_for_any_reason_or_outcome() {
         let brain = fresh_brain();
