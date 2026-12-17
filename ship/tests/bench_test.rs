@@ -1,4 +1,4 @@
-//! The test bench tests itself (C3, Majheaale, spec v1.5 §5.11): the seas, the rules
+//! The test bench tests itself: the seas, the rules
 //! and the match loop, before it is used to test the ship.
 
 mod bench;
@@ -108,7 +108,7 @@ fn moor_at(game: &mut Match, k: usize) {
 
 // --- The seas ---------------------------------------------------------------
 
-/// C3 test: every simple sea really has a single possible cell, the treasure.
+/// test: every simple sea really has a single possible cell, the treasure.
 #[test]
 fn simple_has_one_solution() {
     for seed in 1..=100 {
@@ -161,7 +161,7 @@ fn generate_has_one_solution() {
 
 // --- The rules --------------------------------------------------------------
 
-/// C3 test: a `Move` against the wind is rejected with `AgainstTheWind`.
+/// test: a `Move` against the wind is rejected with `AgainstTheWind`.
 #[test]
 fn move_against_the_wind_is_rejected() {
     let mut game = Match::new(TestSea::simple(3));

@@ -1,4 +1,4 @@
-//! The mandatory tests (C4, spec v1.5 §5.12): the three situations of main §10.5 and
+//! The mandatory tests: the three situations of main and
 //! the bad seas where v1.0 used to lose. Each one plays our real ship on the test bench.
 
 mod bench;
