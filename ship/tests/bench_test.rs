@@ -653,7 +653,6 @@ fn always_hold_ship_reaches_round_max() {
 }
 
 #[test]
-#[ignore = "needs the ship's loop: bridge::sail is still empty"]
 fn our_ship_plays_on_the_bench_without_panicking() {
     let mut sea = TestSea::simple(2);
     sea.lying_mail = true;
