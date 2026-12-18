@@ -18,7 +18,7 @@ use common::clues::Clue;
 use common::islandtrait::island::{
     HistoryResponse, Island, IslandInit, IslandResponse, MoorResponse, OptionalServiceResponse, RepairHullResponse,
 };
-use common::islandtrait::types::{Round, ShipId};
+use common::islandtrait::types::{Round, Seed, ShipId};
 
 // leaves room for every Ship: so that everybody can camp (funny edge case)
 const BERTH_SLOTS: usize = 6;
@@ -29,8 +29,10 @@ const FIRST_WAIT: u32 = 4;
 // bare-minimum repair
 const REPAIR_HP: u32 = 1;
 
-// set amount to weaken the first clue given
-const FIRST_ANSWER_WEAKENING: u32 = 2;
+// range of the seeded weakening of the first clue
+// (from 2, because a Nearer is not weakened by 1)
+const MIN_WEAKENING: u32 = 2;
+const MAX_WEAKENING: u32 = 4;
 
 /// An Island to be visited only briefly
 #[derive(Clone, Debug)]
@@ -54,7 +56,7 @@ impl Island for IslaDeMuerta {
             history: BTreeMap::new(),
             served: BTreeSet::new(),
             waited: BTreeMap::new(),
-            first_answer: weaken_first_answer(init.clue, init.params.archipelago_radius),
+            first_answer: weaken_first_answer(init.clue, init.params.archipelago_radius, init.seed),
             weakened_given: BTreeSet::new(),
             round: 1,
         }
@@ -160,8 +162,26 @@ impl IslaDeMuerta {
     }
 }
 
-fn weaken_first_answer(clue: Clue, map_radius: u32) -> Clue {
-    clue.weaken(map_radius, FIRST_ANSWER_WEAKENING).unwrap_or(clue)
+// weakens the first clue by a random amount drawn from the seed;
+// if the clue cannot be weakened that much, tries with less (as the Common Code suggests)
+fn weaken_first_answer(clue: Clue, map_radius: u32, seed: Seed) -> Clue {
+    let span = u64::from(MAX_WEAKENING - MIN_WEAKENING + 1);
+    let pick = mix_seed(seed) % span;
+    let mut times = MIN_WEAKENING + u32::try_from(pick).unwrap_or(0);
+    while times > 0 {
+        if let Ok(weaker) = clue.weaken(map_radius, times) {
+            return weaker;
+        }
+        times -= 1;
+    }
+    clue
+}
+
+// quick deterministic scramble so the weakening step varies with the seed
+fn mix_seed(seed: Seed) -> u64 {
+    let mut x = seed.rotate_left(17) ^ 0x517C_C1B7_2722_0A95;
+    x = x.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    x ^ (x >> 29)
 }
 
 #[cfg(test)]
