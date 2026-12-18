@@ -70,10 +70,12 @@ impl Island for IslaDeMuerta {
             return;
         }
         self.ships.insert(ship);
+        self.waited.insert(ship, 0); // a new visit starts a new wait
         self.history.entry(ship).or_default().push(self.round);
     }
 
     fn can_moor(&self, ship: ShipId) -> MoorResponse {
+        // also who already has the full clue is welcome: campers stay
         if self.ships.contains(&ship) {
             MoorResponse::Refused
         } else if self.ships.len() >= BERTH_SLOTS {
@@ -89,6 +91,7 @@ impl Island for IslaDeMuerta {
 
     fn leave_berth(&mut self, ship: ShipId) {
         self.ships.remove(&ship);
+        self.waited.remove(&ship); // the wait is lost
     }
 
     fn ask_clue(&mut self, ship: ShipId) -> IslandResponse {
