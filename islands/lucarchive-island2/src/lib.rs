@@ -40,7 +40,6 @@ pub struct IslaDeMuerta {
     history: BTreeMap<ShipId, Vec<Round>>, // history of visiting ships
     served: BTreeSet<ShipId>,              // ships with full-strength clue
     waited: BTreeMap<ShipId, u32>,         // how much each ship has waited
-    repaired: BTreeSet<ShipId>,            // who has been repaired
     weakened_given: BTreeSet<ShipId>,      /* who has been given the weakened clue but not the
                                            full-strength one */
     first_answer: Clue, // same first answer for everyone
@@ -55,7 +54,6 @@ impl Island for IslaDeMuerta {
             history: BTreeMap::new(),
             served: BTreeSet::new(),
             waited: BTreeMap::new(),
-            repaired: BTreeSet::new(),
             first_answer: weaken_first_answer(init.clue, init.params.archipelago_radius),
             weakened_given: BTreeSet::new(),
             round: 1,
@@ -134,7 +132,8 @@ impl Island for IslaDeMuerta {
     }
 
     fn repair_hull(&mut self, ship: ShipId) -> RepairHullResponse {
-        if self.is_moored(ship) && self.repaired.insert(ship) {
+        // called by the Chart every round for every moored ship
+        if self.is_moored(ship) {
             OptionalServiceResponse::Accepted(REPAIR_HP)
         } else {
             OptionalServiceResponse::Refused
