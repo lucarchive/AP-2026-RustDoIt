@@ -26,6 +26,9 @@ const BERTH_SLOTS: usize = 6;
 // waiting time to get the first Clue
 const FIRST_WAIT: u32 = 4;
 
+// waiting time to get the full Clue, after the first
+const FULL_WAIT: u32 = 8;
+
 // bare-minimum repair
 const REPAIR_HP: u32 = 1;
 
@@ -105,7 +108,7 @@ impl Island for IslaDeMuerta {
             IslandResponse::Respond(self.clue)
         } else {
             self.weakened_given.insert(ship);
-            self.waited.insert(ship, 0); // the full Clue costs another FIRST_WAIT rounds
+            self.waited.insert(ship, 0); // the full Clue costs another FULL_WAIT rounds
             IslandResponse::Respond(self.first_answer)
         }
     }
@@ -157,8 +160,13 @@ impl Island for IslaDeMuerta {
 
 impl IslaDeMuerta {
     fn rounds_left(&self, ship: ShipId) -> u32 {
+        let wait = if self.weakened_given.contains(&ship) {
+            FULL_WAIT
+        } else {
+            FIRST_WAIT
+        };
         let waited = self.waited.get(&ship).copied().unwrap_or(0);
-        FIRST_WAIT.saturating_sub(waited) // stops at 0 instead of underflowing
+        wait.saturating_sub(waited) // used to stop at 0 instead of underflowing
     }
 }
 
