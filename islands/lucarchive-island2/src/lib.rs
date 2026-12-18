@@ -1,9 +1,12 @@
 //! Isla de Muerta - Rust Do It / lucarchive
-//! Like Mesiano this island is supposed to only be passed through to get to other islands.
-//! Concretely: this island gives strong Clues quickly and does the bare minimum on ship repair.
-//! Clues Strat: after 3 rounds a rather strong Clue and after other 3 rounds the max Clue.
-//! Repair Strat: repairs only 1 hp on the first turn moored of a certain Ship (if hull is maxed then it is wasted)
-//! Moor Strat: camping on the island isn't convenient (other Ships can explore and take initiative to attack)
+//! Inspired by the cursed island of the pirates: whoever is moored here can hardly die.
+//! Concretely: this island is a harbour to camp on, not a quick source of Clues.
+//! Repair Strat: repairs 1 hp every round to every moored Ship (the Chart caps it at full hull).
+//! Moor Strat: 6 berths, so every Ship can camp here and attack from the anchorage; one attacker;
+//! deals as much damage as the island repairs, so sinking a moored Ship needs at least two attackers.
+//! So it will test how ships handle stale-mates and camping
+//! Clues Strat: slow; a Clue weakened by a seeded random amount after 4 rounds, the full Clue after 8 more.
+//! Leaving during a wait resets that wait (the trait's rule).
 
 #![deny(unsafe_code)]
 #![deny(missing_docs)]
