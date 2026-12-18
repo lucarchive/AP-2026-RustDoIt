@@ -130,10 +130,9 @@ impl Island for IslaDeMuerta {
     }
 
     fn round_advance(&mut self, round: Round) {
-        self.round = round; // increases internal round counter
-        for &ship in &self.ships {
-            if !self.served.contains(&ship) {
-                let waited = self.waited.entry(ship).or_insert(0);
+        self.round = round; // increases our internal round counter's state
+        for ship in &self.ships {
+            if let Some(waited) = self.waited.get_mut(ship) {
                 *waited = waited.saturating_add(1);
             }
         }
