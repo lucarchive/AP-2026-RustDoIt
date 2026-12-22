@@ -502,6 +502,11 @@ dependencies = [
  "log",
  "proptest",
  "rand",
+ "rustdoit-gill-islands",
+ "rustdoit-lucarchive-island2",
+ "rustdoit-tommasocattelan-granny",
+ "rustdoit-tommasocattelan-mother-in-law",
+ "rustodit-lucarchive-island1",
 ]
 
 [[package]]
