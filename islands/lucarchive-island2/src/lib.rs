@@ -23,21 +23,21 @@ use common::islandtrait::types::{Round, Seed, ShipId};
 // leaves room for every Ship: so that everybody can camp (funny edge case)
 const BERTH_SLOTS: usize = 6;
 
+// repair given every round while moored
+const REPAIR_HP: u32 = 1;
+
 // waiting time to get the first Clue
 const FIRST_WAIT: u32 = 4;
 
 // waiting time to get the full Clue, after the first
 const FULL_WAIT: u32 = 8;
 
-// bare-minimum repair
-const REPAIR_HP: u32 = 1;
-
 // range of the seeded weakening of the first clue
 // (from 2, because a Nearer is not weakened by 1)
 const MIN_WEAKENING: u32 = 2;
 const MAX_WEAKENING: u32 = 4;
 
-/// An Island to be visited only briefly
+/// An Island to camp on: it heals every round but sells its Clue slowly
 #[derive(Clone, Debug)]
 pub struct IslaDeMuerta {
     clue: Clue,                            // full-strength clue
@@ -59,8 +59,8 @@ impl Island for IslaDeMuerta {
             history: BTreeMap::new(),
             served: BTreeSet::new(),
             waited: BTreeMap::new(),
-            first_answer: weaken_first_answer(init.clue, init.params.archipelago_radius, init.seed),
             weakened_given: BTreeSet::new(),
+            first_answer: weaken_first_answer(init.clue, init.params.archipelago_radius, init.seed),
             round: 1,
         }
     }
@@ -147,6 +147,7 @@ impl Island for IslaDeMuerta {
         }
     }
 
+    // open history
     fn ask_history(&mut self, requester: ShipId) -> HistoryResponse {
         if !self.is_moored(requester) {
             return OptionalServiceResponse::Refused;
@@ -189,7 +190,7 @@ fn weaken_first_answer(clue: Clue, map_radius: u32, seed: Seed) -> Clue {
 
 // quick deterministic scramble so the weakening step varies with the seed
 fn mix_seed(seed: Seed) -> u64 {
-    let mut x = seed.rotate_left(17) ^ 0x517C_C1B7_2722_0A95;
-    x = x.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    x ^ (x >> 29)
+    let mut x = seed.rotate_left(17) ^ 0x517C_C1B7_2722_0A95; // mixes bits
+    x = x.wrapping_mul(0x9E37_79B9_7F4A_7C15); // spreads seed on golden ratio (fibonacci hash)
+    x ^ (x >> 29) // we look at less significant bits
 }
