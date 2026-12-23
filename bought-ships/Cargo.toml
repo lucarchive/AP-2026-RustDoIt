@@ -5,5 +5,9 @@ version.workspace = true
 
 [dependencies]
 
+# TODO: add this ships: Whole Lotta Panic, Crabs Harbour, Unwrap() and Pray, Unsafe
+in-rust-we-trust = { package = "ship", git = "https://github.com/in-rust-we-t-rust/AP-2026-Project", rev = "d99b01f" }
+rustein-island-ship = { git = "https://github.com/GioBigno/rustein-island", rev = "5d9647b" }
+
 [lints]
 workspace = true
