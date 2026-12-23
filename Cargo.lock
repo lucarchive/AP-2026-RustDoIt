@@ -516,19 +516,12 @@ dependencies = [
  "log",
  "proptest",
  "rand",
- "rustdoit-gill-islands",
  "rustdoit-lucarchive-island2",
+ "rustdoit-majheaale-huss",
+ "rustdoit-majheaale-pu",
  "rustdoit-tommasocattelan-granny",
  "rustdoit-tommasocattelan-mother-in-law",
  "rustodit-lucarchive-island1",
-]
-
-[[package]]
-name = "rustdoit-gill-islands"
-version = "0.1.0"
-dependencies = [
- "ap-2026-common-code",
- "proptest",
 ]
 
 [[package]]
@@ -544,13 +537,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustdoit-majheaale-huss"
+version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code",
+ "proptest",
+]
+
+[[package]]
+name = "rustdoit-majheaale-pu"
+version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code",
+ "proptest",
+]
+
+[[package]]
 name = "rustdoit-ship"
 version = "0.1.0"
 dependencies = [
  "ap-2026-common-code",
  "ap-2026-common-code-logging",
  "proptest",
- "rustdoit-gill-islands",
+ "rustdoit-majheaale-huss",
+ "rustdoit-majheaale-pu",
  "rustdoit-tommasocattelan-granny",
  "rustdoit-tommasocattelan-mother-in-law",
  "rustodit-lucarchive-island1",
