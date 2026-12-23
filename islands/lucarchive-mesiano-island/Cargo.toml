@@ -1,5 +1,5 @@
 [package]
-name = "rustdoit-lucarchive-island2"
+name = "rustodit-lucarchive-island1"
 edition.workspace = true
 version.workspace = true
 
