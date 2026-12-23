@@ -197,6 +197,7 @@ dependencies = [
 name = "bought-ships"
 version = "0.1.0"
 dependencies = [
+ "admiralty",
  "rustein-island-ship",
  "ship",
 ]
