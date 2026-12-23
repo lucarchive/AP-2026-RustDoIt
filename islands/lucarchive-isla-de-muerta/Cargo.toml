@@ -1,0 +1,13 @@
+[package]
+name = "rustdoit-lucarchive-island2"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+common.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
