@@ -9,6 +9,13 @@ common.workspace = true
 rand = { version = "0.10", features = ["chacha"] }
 log.workspace = true
 
+# TODO(#52): update paths
+rustdoit-gill-islands = { path = "../islands/gill-islands" }
+rustodit-lucarchive-island1 = { path = "../islands/lucarchive-island1" }
+rustdoit-lucarchive-island2 = { path = "../islands/lucarchive-island2" }
+rustdoit-tommasocattelan-granny = { path = "../islands/tommasocattelan-granny" }
+rustdoit-tommasocattelan-mother-in-law = { path = "../islands/tommasocattelan-mother-in-law" }
+
 [dev-dependencies]
 proptest.workspace = true
 
