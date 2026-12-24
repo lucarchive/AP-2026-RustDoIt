@@ -16,8 +16,10 @@
 //! - every loop that reads a Ship's channel without waiting reads at most what
 //!   was already there when it started, so a Ship that keeps writing cannot
 //!   keep the Admiralty busy for ever;
-//! - a submission already waiting when the deadline expires still counts :
-//!   after the timeout every expected Ship is read once more without waiting;
+//! - a submission sent by the deadline counts even if it is read later: after
+//!   the timeout every expected Ship is read once more without waiting. One sent
+//!   after the deadline is discarded: the time that counts is the one the WG
+//!   `SentSubmission` carries, not the moment the Admiralty reads it;
 //! - a Ship whose channel disconnects (its thread ended or panicked) holds for
 //!   the rest of the game and is never waited for again;
 //! - a message to a Ship whose channel is full is dropped, except
@@ -31,7 +33,9 @@ use std::hash::BuildHasher;
 use std::time::{Duration, Instant};
 
 use common::messages::channels::channel_generation::AdmiraltyEndpoints;
-use common::messages::channels::channel_types::{AdmiraltyToCartographerChannel, AdmiraltyToShipChannel};
+use common::messages::channels::channel_types::{
+    AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, SentSubmission,
+};
 use common::shared::{Round, ShipId};
 use crossbeam_channel::{Receiver, Select, TryRecvError, TrySendError};
 use logging::Fields;
@@ -86,7 +90,7 @@ struct Wires {
 // (Not called `Event`, which is the WG game event.)
 enum Ready {
     Command(Option<CartographerToAdmiralty>),
-    Ship(ShipId, Option<ShipToAdmiralty>),
+    Ship(ShipId, Option<SentSubmission>),
 }
 
 /*The main loop. Each round: read pending commands, wait while paused, apply a
@@ -271,7 +275,7 @@ fn command<C: Chart>(
 }
 
 /*Throws away what is queued in `rx` now, and nothing that arrives meanwhile.*/
-fn drain(rx: &Receiver<ShipToAdmiralty>) {
+fn drain(rx: &Receiver<SentSubmission>) {
     for _ in 0..rx.len() {
         if rx.try_recv().is_err() {
             break;
@@ -281,7 +285,7 @@ fn drain(rx: &Receiver<ShipToAdmiralty>) {
 
 /*Waits for one submission from each expected Ship, until the deadline. One
 `Select` covers the expected Ships and the Cartographer. At the deadline,
-whatever is already in the channels still counts. The result is a
+whatever is in the channels and was sent in time still counts. The result is a
 map, so the caller submits in conflict order, not in arrival order.
 
 The deadline is checked at the top of every iteration, not only by
@@ -301,7 +305,7 @@ fn collect<C: Chart>(
     expected.retain(|s| !w.dead.contains(s) && w.links.contains_key(s));
     while !expected.is_empty() {
         if Instant::now() >= deadline {
-            sweep(w, &expected, round, &mut got);
+            sweep(w, &expected, round, deadline, &mut got);
             break;
         }
         let ships: Vec<ShipId> = expected.iter().copied().collect();
@@ -314,7 +318,7 @@ fn collect<C: Chart>(
         let cart_index = w.cart.as_ref().map(|c| sel.recv(&c.rx));
         let Ok(op) = sel.select_deadline(deadline) else {
             drop(sel);
-            sweep(w, &expected, round, &mut got);
+            sweep(w, &expected, round, deadline, &mut got);
             break;
         };
         let index = op.index();
@@ -340,7 +344,7 @@ fn collect<C: Chart>(
                 w.cart = None;
             }
             Ready::Ship(ship, Some(msg)) => {
-                if accept(ship, msg, round, &mut got) {
+                if accept(ship, msg, round, deadline, &mut got) {
                     expected.remove(&ship);
                 }
             }
@@ -358,36 +362,55 @@ fn collect<C: Chart>(
     got
 }
 
-/*At the deadline: a submission already waiting still counts. Reads each
+/*At the deadline: a submission waiting and sent in time still counts. Reads each
 expected Ship's queue once, at most as many messages as are there now.*/
-fn sweep(w: &Wires, expected: &BTreeSet<ShipId>, round: Round, got: &mut BTreeMap<ShipId, ShipToAdmiralty>) {
+fn sweep(
+    w: &Wires,
+    expected: &BTreeSet<ShipId>,
+    round: Round,
+    deadline: Instant,
+    got: &mut BTreeMap<ShipId, ShipToAdmiralty>,
+) {
     for &s in expected {
         let Some(l) = w.links.get(&s) else { continue };
         for _ in 0..l.rx.len() {
             let Ok(msg) = l.rx.try_recv() else { break };
-            if accept(s, msg, round, got) {
+            if accept(s, msg, round, deadline, got) {
                 break;
             }
         }
     }
 }
 
-/*Keeps the first submission for the open round and reports whether it did.
-A submission for another round is ignored here, so it cannot take the place
-of a later, correct one; the token is checked by the engine.*/
-fn accept(ship: ShipId, msg: ShipToAdmiralty, round: Round, got: &mut BTreeMap<ShipId, ShipToAdmiralty>) -> bool {
-    let ShipToAdmiralty::Submit { round: r, .. } = &msg;
-    if *r == round {
-        got.insert(ship, msg);
-        true
-    } else {
+/*Keeps the first submission for the open round sent by `deadline`, and reports
+whether it did. A submission for another round is ignored here, so it cannot
+take the place of a later, correct one; the token is checked by the engine.*/
+fn accept(
+    ship: ShipId,
+    sent: SentSubmission,
+    round: Round,
+    deadline: Instant,
+    got: &mut BTreeMap<ShipId, ShipToAdmiralty>,
+) -> bool {
+    let ShipToAdmiralty::Submit { round: r, .. } = sent.message();
+    if *r != round {
         logging::warn(
             ctx(Some(round), Some(ship)),
             Fields::default(),
             format_args!("submitted for round {r}, discarded"),
         );
-        false
+        return false;
     }
+    if sent.sent_at() > deadline {
+        logging::warn(
+            ctx(Some(round), Some(ship)),
+            Fields::default(),
+            "submitted after the deadline, discarded",
+        );
+        return false;
+    }
+    got.insert(ship, sent.into_message());
+    true
 }
 
 /*Sends to a Ship without blocking, and returns whether it was delivered.
@@ -465,5 +488,83 @@ fn deliver(w: &mut Wires, out: Vec<Outgoing>) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::messages::channels::channel_types::ShipToAdmiraltyChannel;
+    use common::shared::TurnToken;
+    use crossbeam_channel::bounded;
+
+    use crate::protocol::Action;
+
+    const SHIP: ShipId = ShipId(0);
+
+    fn hold(round: Round) -> SentSubmission {
+        SentSubmission::now(ShipToAdmiralty::Submit {
+            round,
+            token: TurnToken::new(1),
+            action: Action::Hold,
+            outbox: Vec::new(),
+        })
+    }
+
+    /// An instant strictly after every submission made before the call and
+    /// strictly before every one made after it.
+    fn deadline_now() -> Instant {
+        std::thread::sleep(Duration::from_millis(2));
+        let deadline = Instant::now();
+        std::thread::sleep(Duration::from_millis(2));
+        deadline
+    }
+
+    /// Queues what `fill` sends on Ship 0's channel, then sweeps it for round 1.
+    fn swept(fill: impl FnOnce(&ShipToAdmiraltyChannel<WelcomeMap>) -> Instant) -> bool {
+        let (to_ship, from_admiralty) = bounded(8);
+        let (to_admiralty, from_ship) = bounded(8);
+        let ship = ShipToAdmiraltyChannel::new(to_admiralty, from_admiralty);
+        let w = Wires {
+            links: BTreeMap::from([(SHIP, AdmiraltyToShipChannel::new(to_ship, from_ship))]),
+            cart: None,
+            dead: BTreeSet::new(),
+            control: Control {
+                paused: false,
+                step: false,
+                deadline_ms: 0,
+                next_mode: None,
+            },
+        };
+        let deadline = fill(&ship);
+        let mut got = BTreeMap::new();
+        sweep(&w, &BTreeSet::from([SHIP]), 1, deadline, &mut got);
+        got.contains_key(&SHIP)
+    }
+
+    #[test]
+    fn a_submission_sent_in_time_counts_when_read_after_the_deadline() {
+        assert!(swept(|ship| {
+            ship.tx.send(hold(1)).unwrap();
+            deadline_now()
+        }));
+    }
+
+    #[test]
+    fn a_submission_sent_after_the_deadline_is_discarded_though_already_queued() {
+        assert!(!swept(|ship| {
+            let deadline = deadline_now();
+            ship.tx.send(hold(1)).unwrap();
+            deadline
+        }));
+    }
+
+    #[test]
+    fn a_wrong_round_does_not_hide_the_right_one_behind_it() {
+        assert!(swept(|ship| {
+            ship.tx.send(hold(2)).unwrap();
+            ship.tx.send(hold(1)).unwrap();
+            deadline_now()
+        }));
     }
 }
