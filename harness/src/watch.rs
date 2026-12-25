@@ -1,6 +1,7 @@
 //! Terminal Cartographer setup for `--watch`.
 
-use std::time::Duration;
+use std::io::IsTerminal;
+use std::time::Duration;    
 
 use admiralty::CartographerMain;
 use admiralty::protocol::{Chart, StartError, welcome_map};
@@ -51,7 +52,12 @@ pub fn cartographer<C: Chart>(config: &Config) -> Result<Watcher, StartError> {
         let (commands, user_commands) = crossbeam_channel::unbounded();
         // not joined: it blocks on stdin until the process exits
         let _reader = spawn_stdin_reader(commands);
-        Cartographer::new(map, comms, user_commands, CartographerConfig::default()).run(&mut std::io::stdout());
+        let config = CartographerConfig {
+            // will be paused only if someone can type `resume`: with stdin closed the game waits forever
+            start_paused: std::io::stdin().is_terminal(),
+            ..CartographerConfig::default()
+        };
+        Cartographer::new(map, comms, user_commands, config).run(&mut std::io::stdout());
     });
     Ok(Watcher { main, done })
 }
