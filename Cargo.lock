@@ -10,6 +10,8 @@ dependencies = [
  "ap-2026-common-code-logging",
  "crossbeam-channel",
  "proptest",
+ "rustdoit-chart",
+ "rustdoit-ship",
 ]
 
 [[package]]

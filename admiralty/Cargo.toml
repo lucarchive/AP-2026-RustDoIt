@@ -14,6 +14,8 @@ crossbeam-channel.workspace = true
 [dev-dependencies]
 # Property tests: random hostile games must never break the engine
 proptest.workspace = true
+rustdoit-chart = { path = "../chart" }
+rustdoit-ship = { path = "../ship" }
 
 # Inherit the lint rules defined in the root Cargo.toml
 [lints]
