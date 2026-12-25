@@ -1,7 +1,7 @@
 //! Terminal Cartographer setup for `--watch`.
 
 use std::io::IsTerminal;
-use std::time::Duration;    
+use std::time::Duration;
 
 use admiralty::CartographerMain;
 use admiralty::protocol::{Chart, StartError, welcome_map};
