@@ -200,6 +200,9 @@ name = "bought-ships"
 version = "0.1.0"
 dependencies = [
  "admiralty",
+ "ap-2026-common-code",
+ "rustdoit-harness",
+ "rustdoit-ship",
  "rustein-island-ship",
  "ship",
 ]
