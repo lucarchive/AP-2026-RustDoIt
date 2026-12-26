@@ -10,6 +10,8 @@ dependencies = [
  "ap-2026-common-code-logging",
  "crossbeam-channel",
  "proptest",
+ "rustdoit-chart",
+ "rustdoit-ship",
 ]
 
 [[package]]
@@ -522,6 +524,8 @@ name = "rustdoit-chart"
 version = "0.1.0"
 dependencies = [
  "ap-2026-common-code",
+ "harmeetsingh-broker",
+ "harmeetsingh-drydock",
  "log",
  "proptest",
  "rand",
@@ -536,6 +540,15 @@ dependencies = [
 [[package]]
 name = "rustdoit-harness"
 version = "0.1.0"
+dependencies = [
+ "admiralty",
+ "ap-2026-common-code",
+ "ap-2026-common-code-logging",
+ "cartographer",
+ "crossbeam-channel",
+ "rustdoit-chart",
+ "rustdoit-ship",
+]
 
 [[package]]
 name = "rustdoit-lucarchive-island2"
