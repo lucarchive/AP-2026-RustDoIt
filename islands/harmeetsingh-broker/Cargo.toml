@@ -1,11 +1,10 @@
 [package]
-name = "rustodit-lucarchive-island1"
+name = "harmeetsingh-broker"
 edition.workspace = true
 version.workspace = true
 
 [dependencies]
 common.workspace = true
-proptest = "1.12.0"
 
 [lints]
 workspace = true

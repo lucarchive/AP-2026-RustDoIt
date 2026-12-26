@@ -311,6 +311,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "harmeetsingh-broker"
+version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code",
+]
+
+[[package]]
+name = "harmeetsingh-drydock"
+version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -511,15 +525,20 @@ dependencies = [
  "log",
  "proptest",
  "rand",
- "rustdoit-gill-islands",
  "rustdoit-lucarchive-island2",
+ "rustdoit-majheaale-huss",
+ "rustdoit-majheaale-pu",
  "rustdoit-tommasocattelan-granny",
  "rustdoit-tommasocattelan-mother-in-law",
  "rustodit-lucarchive-island1",
 ]
 
 [[package]]
-name = "rustdoit-gill-islands"
+name = "rustdoit-harness"
+version = "0.1.0"
+
+[[package]]
+name = "rustdoit-lucarchive-island2"
 version = "0.1.0"
 dependencies = [
  "ap-2026-common-code",
@@ -527,25 +546,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustdoit-harmeetsingh-island1"
-version = "0.1.0"
-
-[[package]]
-name = "rustdoit-harmeetsingh-island2"
-version = "0.1.0"
-
-[[package]]
-name = "rustdoit-harness"
+name = "rustdoit-majheaale-huss"
 version = "0.1.0"
 dependencies = [
  "ap-2026-common-code",
+ "proptest",
 ]
 
 [[package]]
-name = "rustdoit-lucarchive-island2"
+name = "rustdoit-majheaale-pu"
 version = "0.1.0"
 dependencies = [
  "ap-2026-common-code",
+ "proptest",
 ]
 
 [[package]]
@@ -555,7 +568,8 @@ dependencies = [
  "ap-2026-common-code",
  "ap-2026-common-code-logging",
  "proptest",
- "rustdoit-gill-islands",
+ "rustdoit-majheaale-huss",
+ "rustdoit-majheaale-pu",
  "rustdoit-tommasocattelan-granny",
  "rustdoit-tommasocattelan-mother-in-law",
  "rustodit-lucarchive-island1",
@@ -602,7 +616,6 @@ name = "rustodit-lucarchive-island1"
 version = "0.1.0"
 dependencies = [
  "ap-2026-common-code",
- "proptest",
 ]
 
 [[package]]
