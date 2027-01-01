@@ -20,6 +20,9 @@ const BERTHS: usize = 6;
 
 const STORY_LENGTH: u32 = 20;
 
+/// extra rounds to find the thread of the story again when a ship comes back
+const RECAP: u32 = 1;
+
 /// The Granny Island.
 pub struct Granny {
     /// clue form the chart ( full strength )
@@ -141,7 +144,7 @@ impl Island for Granny {
     fn leave_berth(&mut self, ship: ShipId) {
         // granny remembers where she stopped telling the story
         if let Some(left) = self.moored.remove(&ship) {
-            self.paused.insert(ship, left);
+            self.paused.insert(ship, (left + RECAP).min(self.wait));
         }
     }
 

@@ -113,11 +113,11 @@ fn progress_pauses_while_unmoored() {
     // Wait timer should freeze once the ship leaves berth.
     granny.leave_berth(ship);
     advance(&mut granny, &mut round, 20);
-    assert_eq!(granny.remaining_wait(ship), Some(6));
+    assert_eq!(granny.remaining_wait(ship), Some(7));
 
     granny.moor(ship);
     assert_eq!(granny.remaining_wait(ship), Some(0));
-    advance(&mut granny, &mut round, 6);
+    advance(&mut granny, &mut round, 7);
     assert_eq!(granny.ask_clue(ship), IslandResponse::Respond(clue));
 }
 
