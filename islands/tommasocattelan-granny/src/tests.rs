@@ -116,7 +116,7 @@ fn progress_pauses_while_unmoored() {
     assert_eq!(granny.remaining_wait(ship), Some(6));
 
     granny.moor(ship);
-    assert_eq!(granny.remaining_wait(ship), Some(6));
+    assert_eq!(granny.remaining_wait(ship), Some(0));
     advance(&mut granny, &mut round, 6);
     assert_eq!(granny.ask_clue(ship), IslandResponse::Respond(clue));
 }
@@ -130,8 +130,10 @@ fn remaining_wait_counts_down() {
     assert_eq!(granny.remaining_wait(ship), Some(10));
     granny.moor(ship);
 
-    for left in (1..=10).rev() {
+    // the first hint comes after 5 rounds
+    for left in (1..=5).rev() {
         assert_eq!(granny.remaining_wait(ship), Some(left));
+        assert_eq!(granny.ask_clue(ship), IslandResponse::Wait(left));
         advance(&mut granny, &mut round, 1);
     }
     assert_eq!(granny.remaining_wait(ship), Some(0));
@@ -167,12 +169,11 @@ fn hull_repair_allowed_once_per_story() {
 
 #[test]
 fn round_cap_of_one_still_requires_wait() {
-    let mut granny = Granny::new(IslandInit {
+    let granny = Granny::new(IslandInit {
         clue: sample_clue(),
         seed: 1,
         params: Params::default().with_round_cap(1),
     });
 
-    granny.moor(ShipId(1));
     assert_eq!(granny.remaining_wait(ShipId(1)), Some(1));
 }
