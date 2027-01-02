@@ -137,7 +137,7 @@ fn leaving_early_triggers_ban_and_penalty() {
 
     mil.moor(ship);
     assert_eq!(mil.ask_history(ship), OptionalServiceResponse::Refused);
-    assert_eq!(mil.ask_clue(ship), IslandResponse::Wait(7));
+    assert_eq!(mil.ask_clue(ship), IslandResponse::Wait(10));
 }
 
 #[test]
@@ -173,7 +173,7 @@ fn anger_decays_after_fade_period() {
     advance(&mut mil, &mut round, 49);
     mil.moor(ship);
 
-    assert_eq!(mil.remaining_wait(ship), Some(6));
+    assert_eq!(mil.remaining_wait(ship), Some(3));
     assert!(matches!(mil.ask_history(ship), OptionalServiceResponse::Accepted(_)));
 }
 
@@ -218,4 +218,23 @@ fn satisfied_ship_can_revisit_without_blocking_or_anger() {
     mil.moor(first);
     mil.leave_berth(first);
     assert_eq!(mil.can_moor(first), MoorResponse::Accepted);
+}
+
+#[test]
+fn angry_visit_has_no_vague_clue() {
+    let clue = sample_clue();
+    let mut mil = new_mil(clue);
+    let ship = ShipId(1);
+    let mut round = 1;
+
+    mil.moor(ship);
+    mil.leave_berth(ship);
+    advance(&mut mil, &mut round, 4);
+
+    mil.moor(ship);
+    for left in (1..=10).rev() {
+        assert_eq!(mil.ask_clue(ship), IslandResponse::Wait(left));
+        advance(&mut mil, &mut round, 1);
+    }
+    assert_eq!(mil.ask_clue(ship), IslandResponse::Respond(clue));
 }

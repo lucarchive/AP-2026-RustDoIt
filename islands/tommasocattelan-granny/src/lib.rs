@@ -20,6 +20,9 @@ const BERTHS: usize = 6;
 
 const STORY_LENGTH: u32 = 20;
 
+/// extra rounds to find the thread of the story again when a ship comes back
+const RECAP: u32 = 1;
+
 /// The Granny Island.
 pub struct Granny {
     /// clue form the chart ( full strength )
@@ -48,9 +51,9 @@ impl Granny {
             return self.nearer_hint(left);
         }
         match self.clue.weaken(self.radius, left) {
-            Ok(vague) => IslandResponse::Respond(vague),
+            Ok(vague) if vague != self.clue => IslandResponse::Respond(vague),
             // no hint this round, but there could be one next round
-            Err(_) => IslandResponse::Wait(1),
+            _ => IslandResponse::Wait(1),
         }
     }
 
@@ -68,6 +71,15 @@ impl Granny {
         }
         // (one round, because next round there could be a hint)
         IslandResponse::Wait(1)
+    }
+
+    /// rounds until the next hint (or until the full clue if there are no more hints)
+    fn next_answer(&self, left: u32) -> u32 {
+        let mut rounds = 0;
+        while rounds < left && matches!(self.hint(left - rounds), IslandResponse::Wait(_)) {
+            rounds += 1;
+        }
+        rounds
     }
 
     /// true if every cell of the sea where the real clue holds is also allowed by the `vague` clue
@@ -132,7 +144,7 @@ impl Island for Granny {
     fn leave_berth(&mut self, ship: ShipId) {
         // granny remembers where she stopped telling the story
         if let Some(left) = self.moored.remove(&ship) {
-            self.paused.insert(ship, left);
+            self.paused.insert(ship, (left + RECAP).min(self.wait));
         }
     }
 
@@ -143,6 +155,10 @@ impl Island for Granny {
         }
         if let Some(&left) = self.moored.get(&ship) {
             if left > 0 {
+                let rounds = self.next_answer(left);
+                if rounds > 0 {
+                    return IslandResponse::Wait(rounds);
+                }
                 return self.hint(left);
             }
         } else {
@@ -160,7 +176,7 @@ impl Island for Granny {
         }
         // if the ship is moored the rounds it still has to wait
         if let Some(left) = self.moored.get(&ship) {
-            return Some(*left);
+            return Some(self.next_answer(*left));
         }
         // if the ship isn't moored the rest of the story, or the full story if it never came
         Some(self.paused.get(&ship).copied().unwrap_or(self.wait))
