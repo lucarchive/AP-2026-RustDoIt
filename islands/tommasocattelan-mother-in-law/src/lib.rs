@@ -55,6 +55,8 @@ pub struct MotherInLaw {
     served: BTreeSet<ShipId>,
     /// anger level with each ship
     anger: BTreeMap<ShipId, u32>,
+    /// ships that moored while she was angry with them
+    sulking: BTreeSet<ShipId>,
     /// banned ships, with the round the ban ends
     banned: BTreeMap<ShipId, Round>,
     /// rounds in which every ship moored here
@@ -73,6 +75,11 @@ impl MotherInLaw {
     /// the wait of a new visit: longer if she is angry with the ship
     fn wait_for(&self, ship: ShipId) -> u32 {
         self.wait + self.anger_with(ship) * self.anger_wait
+    }
+
+    /// true if she can give a vague clue before the full one (not if she is angry)
+    fn has_vague_clue(&self, ship: ShipId) -> bool {
+        !self.sulking.contains(&ship) && !matches!(self.clue, Clue::Nearer { .. } | Clue::Beyond { radius: 0, .. })
     }
 
     /// rounds left before the ban of the ship ends (0 if not banned)
@@ -101,6 +108,7 @@ impl Island for MotherInLaw {
             moored: BTreeMap::new(),
             served: BTreeSet::new(),
             anger: BTreeMap::new(),
+            sulking: BTreeSet::new(),
             banned: BTreeMap::new(),
             visits: BTreeMap::new(),
         }
@@ -122,6 +130,9 @@ impl Island for MotherInLaw {
             self.moored.insert(ship, 0);
         } else {
             self.moored.insert(ship, self.wait_for(ship));
+            if self.anger_with(ship) > 0 {
+                self.sulking.insert(ship);
+            }
         }
     }
 
@@ -162,6 +173,7 @@ impl Island for MotherInLaw {
             self.banned.insert(ship, self.round + self.ban_length);
         }
         self.moored.remove(&ship);
+        self.sulking.remove(&ship);
     }
 
     fn ask_clue(&mut self, ship: ShipId) -> IslandResponse {
@@ -182,14 +194,14 @@ impl Island for MotherInLaw {
         // in the first part of the wait she is still talking about other things:
         // the ship waits until the last part, when the vague clue comes
         // (a nearer clue has no vague clue, so the ship waits for the full one)
-        if left > self.wait / 2 && !matches!(self.clue, Clue::Nearer { .. }) {
+        if left > self.wait / 2 && self.has_vague_clue(ship) {
             return IslandResponse::Wait(left - self.wait / 2);
         }
 
         // in the last part of the wait she gets to the point and gives a vague clue
         if left <= self.wait / 2
             // (if the clue is a nearer one then the ship just waits)
-            && !matches!(self.clue, Clue::Nearer { .. })
+            && self.has_vague_clue(ship)
             && let Ok(vague) = self.clue.weaken(self.radius, left)
         {
             return IslandResponse::Respond(vague);
@@ -205,6 +217,10 @@ impl Island for MotherInLaw {
         }
         // if the ship is moored the rounds it still has to wait
         if let Some(left) = self.moored.get(&ship) {
+            // the vague clue comes before the full one
+            if self.has_vague_clue(ship) {
+                return Some(left.saturating_sub(self.wait / 2));
+            }
             return Some(*left);
         }
         // if the ship isn't moored it first waits for her to finish with the current ship

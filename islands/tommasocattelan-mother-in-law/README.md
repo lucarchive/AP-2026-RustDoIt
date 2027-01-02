@@ -8,7 +8,7 @@ She gives you the full Clue and the gossip, but don't walk out while she is talk
   the wait she may give a vague one.
 - **The gossip:** she tells you who else moored here and when, as long as she isn't angry with you.
 - **Leave early and she gets angry:** she bans you for a few rounds, your next wait is longer, and
-  you get no gossip. Each walkout makes it worse, up to 3 anger levels.
+  you get no gossip and no vague clue. Each walkout makes it worse, up to 3 anger levels.
 - **She calms down:** her anger drops one level every `round_cap / 4` rounds.
 
 With the default 200 rounds: the wait is 6 rounds, plus 4 per anger level, the ban is 4, and her
